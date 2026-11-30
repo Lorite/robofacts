@@ -64,7 +64,7 @@ If you use RoboFACTS, please cite the paper:
 In BibTeX:
 
 ```bibtex
-@inproceedings{loritemora2027robofacts,
+@inproceedings{robofacts2027,
   author        = {Lorite-Mora, Alejandro},
   title         = {{RoboFACTS}: A Declarative Experiment Design Framework for Multi-Robot Trials in Simulation and on Hardware},
   booktitle     = {Proceedings of the 42nd ACM/SIGAPP Symposium on Applied Computing (SAC '27)},
