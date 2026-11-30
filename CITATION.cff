@@ -29,4 +29,9 @@ preferred-citation:
   publisher:
     name: ACM
   year: 2027
+  url: "https://arxiv.org/abs/2611.35798"
+  identifiers:
+    - type: other
+      value: "arXiv:2611.35798"
+      description: "The preprint of the accepted version on arXiv"
   # The DOI follows from the ACM rights form: add `doi:` here when it is known.
