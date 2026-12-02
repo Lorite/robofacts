@@ -30,17 +30,19 @@ verdict).
 
     verify_ext_pose_age.py BAG [--max-age-ms 200] [--expected-latency-ms 0]
                                [--min-consecutive 3]
+                               [--hold-topic TOPIC --hold-s SECONDS
+                                [--hold-state active] [--hold-drones NAME ...]]
                                [--require NAME ...] [--require-when-airborne NAME ...]
                                [--required-from YYYY-MM-DD] [--backend cpp|sim]
                                [--summary-json]
 
-Threshold. ``--max-age-ms`` and ``--min-consecutive`` are declared by the
-experiment. ``--expected-latency-ms`` adds a latency the trial injects on purpose
-(an experiment's ``injected_latency_ms`` level that holds each pose for
-100 or 180 ms, and the firmware duly reads 102 to 186 ms), so a deliberate
-condition is not read as pose loss. With vision in the loop the age is the
-pipeline's own latency (280 to 340 ms with a camera on a quadruped, 2026-09-12), so such a
-campaign must declare its own threshold rather than inherit the mocap default.
+Threshold. ``--max-age-ms`` and ``--min-consecutive`` are declared by the experiment. ``--expected-latency-ms`` adds a latency the trial injects on purpose (an experiment's ``injected_latency_ms`` level that holds each pose for 100 or 180 ms, and the firmware duly reads 102 to 186 ms), so a deliberate condition is not read as pose loss. With vision in the loop the age includes the pipeline's own latency (280 to 340 ms with a camera on a quadruped, 2026-09-12), so such an experiment declares a ``--max-age-ms`` that covers it.
+
+The rule: a pose is stale when it is older than what the trial declares. While motion capture feeds the drone, the limit is ``--max-age-ms`` (plus ``--expected-latency-ms``), the normal limit. While the drone is fed by an estimator that holds its last pose ON PURPOSE over a hole in its input (a coast), the age grows by design for up to the declared hold, so the limit is the declared hold plus the normal limit. ``--hold-topic`` names a status topic of that feeder (``std_msgs/String``-like, the text in ``data``), ``--hold-state`` the prefix of its text while it feeds the drone (default ``active``), and ``--hold-s`` the declared hold in seconds (usually a factor of the trial, such as ``{coast_s}``). ``--hold-drones`` limits the hold to the drones that the feeder feeds (default: every drone). An age sample is judged under the hold limit when the latest message on the topic at or before it starts with the prefix. Every other sample is judged under the normal limit. Without ``--hold-topic``, or with a bag that does not record that topic, the check is exactly the normal one.
+
+The edge at the end of a hold. A feeder that gives up (the coast runs out) leaves the hold state and the feed goes back to motion capture, but the drone's next age samples can still carry the grown age of the held pose: the firmware computes the age when a packet arrives and keeps that value until the next packet, and the log reaches the recorder some tens of ms later. So the hold limit carries over the state change while the reported age does not drop (no pose newer than the held one has arrived) and stays above the normal limit, and for at most the normal limit in time after the change. That bound is not a new margin: the normal limit is how late the declared feed may be, so the first pose of the feed that takes over may arrive that late. The first sample whose age dropped, whose age is within the normal limit, or that comes later than that, is judged under the normal limit again, so a feed that never resumes still fails after ``--min-consecutive`` samples. The start of a hold has no such carry-over. A status message lags the state change by up to one status period, so a hole within that period after a takeover is judged under the normal limit, which is stricter and never hides a fault.
+
+Incident of 2026-12-02 (hover trial 20261202T131053). The drone flew on a camera estimate and descended out of the fixed camera's view 1.9 s after the land command. The feeder then held the last estimate (its declared hold was 2.5 s), and the age rose from 362 to 862 ms in 100 ms steps inside the last 0.5 s of the IS_FLYING window, so the single 400 ms limit rejected a good flight. The hold limit exists for that case.
 
 Requirements. ``--require NAME`` fails the trial when the bag holds no
 ``/NAME/ext_pose_age`` sample. ``--require-when-airborne NAME`` asks for it only
@@ -79,6 +81,21 @@ DEFAULT_MIN_CONSECUTIVE = 3
 
 Sample = Tuple[float, float]          # (receive time [s], age [ms])
 Flag = Tuple[float, bool]             # (receive time [s], is_flying)
+Status = Tuple[float, str]            # (receive time [s], status text of the feeder)
+DEFAULT_HOLD_STATE = "active"
+
+
+@dataclass
+class HoldRule:
+    """A feeder that holds its last pose on purpose (see the module docstring).
+
+    ``intervals`` are the half-open hold-state intervals on the recorder's clock, ``hold_ms`` is the declared hold, ``drones`` the drones it feeds (None: all)."""
+    intervals: List[Tuple[float, float]]
+    hold_ms: float
+    drones: Optional[Sequence[str]] = None
+
+    def applies_to(self, name: str) -> bool:
+        return self.drones is None or name in self.drones
 
 
 # --------------------------------------------------------------------------- #
@@ -104,6 +121,53 @@ def flying_intervals(flags: Sequence[Flag]) -> List[Tuple[float, float]]:
     return out
 
 
+def hold_intervals(statuses: Sequence[Status],
+                   state_prefix: str = DEFAULT_HOLD_STATE) -> List[Tuple[float, float]]:
+    """Half-open intervals [start, end) during which the latest status text starts with ``state_prefix``.
+
+    An interval opens at the first such message and ends at the first later message that does not start with it. A bag that ends in the hold state closes at infinity."""
+    out: List[Tuple[float, float]] = []
+    start: Optional[float] = None
+    for t, text in sorted(statuses):
+        held = str(text).startswith(state_prefix)
+        if held and start is None:
+            start = t
+        elif not held and start is not None:
+            out.append((start, t))
+            start = None
+    if start is not None:
+        out.append((start, math.inf))
+    return out
+
+
+def judged_under_hold(ages: Sequence[Sample], intervals: Sequence[Tuple[float, float]],
+                      normal_ms: float) -> List[bool]:
+    """For each sample of ``ages`` (sorted by time), whether the hold limit applies.
+
+    Inside a hold interval it does. After the end of one it carries over while the age did not drop below the sample before it (no newer pose arrived), stays above ``normal_ms``, and the sample comes at most ``normal_ms`` after the end. The module docstring explains why each condition holds."""
+    out: List[bool] = []
+    prev: Optional[Sample] = None
+    prev_held = False
+    last_end: Optional[float] = None
+    for t, age in ages:
+        inside = False
+        for lo, hi in intervals:
+            if lo <= t < hi:
+                inside = True
+                break
+            if hi <= t:
+                last_end = hi if last_end is None else max(last_end, hi)
+        if inside:
+            held = True
+        else:
+            held = (prev_held and prev is not None and last_end is not None
+                    and age >= prev[1] and age > normal_ms
+                    and t - last_end <= normal_ms / 1000.0)
+        out.append(held)
+        prev, prev_held = (t, age), held
+    return out
+
+
 def _median(values: Sequence[float]) -> float:
     s = sorted(values)
     n = len(s)
@@ -124,6 +188,9 @@ class DroneVerdict:
     longest_stale_s: float = 0.0
     stale_start_s: Optional[float] = None   # bag-relative start of the longest stale run
     max_sample_gap_s: Optional[float] = None
+    hold_limit_ms: Optional[float] = None   # set when a hold rule applies to this drone
+    n_hold: int = 0                         # judged samples under the hold limit
+    max_hold_ms: Optional[float] = None     # the largest age among them
     failed: bool = False
     reason: str = ""
 
@@ -133,6 +200,9 @@ class DroneVerdict:
         if self.max_ms is not None:
             out.update(max_ms=self.max_ms, median_ms=self.median_ms,
                        longest_stale_samples=self.longest_stale_samples)
+        if self.hold_limit_ms is not None:
+            out.update(hold_limit_ms=self.hold_limit_ms, n_hold=self.n_hold,
+                       max_hold_ms=self.max_hold_ms)
         if self.max_sample_gap_s is not None:
             out["max_sample_gap_s"] = round(self.max_sample_gap_s, 3)
         out["ok"] = not self.failed
@@ -143,10 +213,23 @@ class DroneVerdict:
 
 def judge_drone(name: str, ages: Sequence[Sample], flags: Sequence[Flag], *,
                 max_age_ms: float, min_consecutive: int, required: bool,
-                require_when_airborne: bool, t0: Optional[float] = None) -> DroneVerdict:
+                require_when_airborne: bool, t0: Optional[float] = None,
+                hold: Optional[HoldRule] = None) -> DroneVerdict:
     """The verdict for one drone. ``required`` means always, ``require_when_airborne``
-    means only if its status reports IS_FLYING. ``t0`` makes reported times bag-relative."""
+    means only if its status reports IS_FLYING. ``t0`` makes reported times bag-relative.
+
+    ``hold`` judges the samples taken while a feeder holds its pose on purpose under ``max_age_ms`` plus the declared hold (the module docstring has the rule)."""
     ages = sorted(ages)
+    hold = hold if hold is not None and hold.applies_to(name) else None
+    hold_limit = max_age_ms + hold.hold_ms if hold is not None else None
+    held_at = set()
+    if hold is not None:
+        held_at = {s for s, h in zip(ages, judged_under_hold(ages, hold.intervals, max_age_ms))
+                   if h}
+
+    def limit(s: Sample) -> float:
+        return hold_limit if s in held_at else max_age_ms
+
     intervals = flying_intervals(flags)
     airborne = bool(intervals)
     must_have = required or (require_when_airborne and airborne)
@@ -164,7 +247,7 @@ def judge_drone(name: str, ages: Sequence[Sample], flags: Sequence[Flag], *,
         in_window, segments = [], []
 
     v = DroneVerdict(name=name, recorded=bool(ages), required=must_have, window=window,
-                     n_bag=len(ages), n_window=len(in_window))
+                     n_bag=len(ages), n_window=len(in_window), hold_limit_ms=hold_limit)
     if not ages:
         v.window = "none"
         if must_have:
@@ -183,21 +266,29 @@ def judge_drone(name: str, ages: Sequence[Sample], flags: Sequence[Flag], *,
         v.median_ms = float(_median(values))
         gaps = [b[0] - a[0] for seg in segments for a, b in zip(seg, seg[1:])]
         v.max_sample_gap_s = max(gaps) if gaps else None
+        held_values = [s[1] for s in judged if s in held_at]
+        v.n_hold = len(held_values)
+        v.max_hold_ms = float(max(held_values)) if held_values else None
         t_ref = t0 if t0 is not None else ages[0][0]
+        longest_has_hold = False
         for seg in segments:
             run: List[Sample] = []
             for s in seg + [(math.inf, -math.inf)]:     # sentinel closes the last run
-                if s[1] > max_age_ms:
+                if s[1] > limit(s):
                     run.append(s)
                     continue
                 if len(run) > v.longest_stale_samples:
                     v.longest_stale_samples = len(run)
                     v.longest_stale_s = run[-1][0] - run[0][0]
                     v.stale_start_s = run[0][0] - t_ref
+                    longest_has_hold = any(r in held_at for r in run)
                 run = []
         if v.longest_stale_samples >= min_consecutive:
             v.failed = True
-            v.reason = (f"pose age above {max_age_ms:.0f} ms for {v.longest_stale_samples} "
+            above = (f"{max_age_ms:.0f} ms" if not longest_has_hold else
+                     f"its limit ({hold_limit:.0f} ms under the declared hold of "
+                     f"{hold.hold_ms / 1000.0:.2f} s, {max_age_ms:.0f} ms outside it)")
+            v.reason = (f"pose age above {above} for {v.longest_stale_samples} "
                         f"consecutive samples ({v.longest_stale_s:.2f} s from "
                         f"t+{v.stale_start_s:.1f} s), max {v.max_ms:.0f} ms: the drone "
                         f"steered on stale external poses")
@@ -227,8 +318,10 @@ def evaluate(ages: Dict[str, List[Sample]], flags: Dict[str, List[Flag]], *,
              max_age_ms: float = DEFAULT_MAX_AGE_MS,
              min_consecutive: int = DEFAULT_MIN_CONSECUTIVE,
              require: Iterable[str] = (), require_when_airborne: Iterable[str] = (),
-             waived: Optional[str] = None) -> List[DroneVerdict]:
-    """One verdict per drone that recorded the topic or is named by a requirement."""
+             waived: Optional[str] = None,
+             hold: Optional[HoldRule] = None) -> List[DroneVerdict]:
+    """One verdict per drone that recorded the topic or is named by a requirement.
+    ``hold`` (optional) is the declared hold of a feeder, see ``judge_drone``."""
     require = [] if waived else list(require)
     when_air = [] if waived else list(require_when_airborne)
     names = sorted(set(ages) | set(require) | set(when_air))
@@ -236,7 +329,7 @@ def evaluate(ages: Dict[str, List[Sample]], flags: Dict[str, List[Flag]], *,
     t0 = min(starts) if starts else None
     return [judge_drone(n, ages.get(n, []), flags.get(n, []), max_age_ms=max_age_ms,
                         min_consecutive=min_consecutive, required=n in require,
-                        require_when_airborne=n in when_air, t0=t0)
+                        require_when_airborne=n in when_air, t0=t0, hold=hold)
             for n in names]
 
 
@@ -252,9 +345,14 @@ def report(verdicts: Sequence[DroneVerdict], *, max_age_ms: float, min_consecuti
     for v in verdicts:
         if v.max_ms is not None:
             gap = f", longest sample gap {v.max_sample_gap_s:.2f} s" if v.max_sample_gap_s else ""
+            held = ""
+            if v.hold_limit_ms is not None:
+                held = (f", {v.n_hold} sample(s) under the hold limit {v.hold_limit_ms:.0f} ms"
+                        + (f" (max {v.max_hold_ms:.0f} ms)" if v.max_hold_ms is not None else ""))
             details.append(f"  {v.name}: {v.window}, n={v.n_window}, max {v.max_ms:.0f} ms, "
-                           f"median {v.median_ms:.0f} ms, longest run over {max_age_ms:.0f} ms "
-                           f"{v.longest_stale_samples} sample(s){gap}"
+                           f"median {v.median_ms:.0f} ms, longest run over "
+                           + (f"{max_age_ms:.0f} ms" if v.hold_limit_ms is None else "its limit")
+                           + f" {v.longest_stale_samples} sample(s){gap}{held}"
                            + (" -> FAIL" if v.failed else ""))
         else:
             details.append(f"  {v.name}: {v.reason}" + (" -> FAIL" if v.failed else ""))
@@ -267,7 +365,10 @@ def report(verdicts: Sequence[DroneVerdict], *, max_age_ms: float, min_consecuti
     elif judged:
         verdict = ("VERIFY-OK: on-board pose age " + ", ".join(
             f"{v.name} max {v.max_ms:.0f} ms median {v.median_ms:.0f} ms" for v in judged)
-            + f" (threshold {max_age_ms:.0f} ms for {min_consecutive} consecutive samples)")
+            + f" (threshold {max_age_ms:.0f} ms for {min_consecutive} consecutive samples"
+            + "".join(f", {v.name} {v.n_hold} sample(s) under the hold limit "
+                      f"{v.hold_limit_ms:.0f} ms" for v in judged if v.n_hold)
+            + ")")
     else:
         verdict = "VERIFY-OK: nothing to judge (" + "; ".join(
             f"{v.name}: {v.reason}" for v in verdicts) + ")"
@@ -309,6 +410,18 @@ def read_series(bag: Path) -> Tuple[Dict[str, List[Sample]], Dict[str, List[Flag
     return ages, flags
 
 
+def read_statuses(bag: Path, topic: str) -> List[Status]:
+    """The text of every message on ``topic`` (a ``std_msgs/String``-like status, the text in ``data``) on the recorder's clock. Empty when the bag lacks it."""
+    from robofacts_ros2.bag_io_utils import read_messages_with_time
+
+    out: List[Status] = []
+    for _, msg, t in read_messages_with_time(bag, topics=[topic]):
+        text = getattr(msg, "data", None)
+        if isinstance(text, str):
+            out.append((t, text))
+    return out
+
+
 def bag_start_utc(bag: Path) -> Optional[dt.datetime]:
     """When the recording started, from the bag's metadata.yaml (UTC), or None."""
     try:
@@ -338,6 +451,19 @@ def main(argv=None) -> int:
     ap.add_argument("--min-consecutive", type=int, default=DEFAULT_MIN_CONSECUTIVE,
                     help="stale samples in a row that fail the trial (default 3, "
                          "about 0.3 s at the 10 Hz log rate)")
+    ap.add_argument("--hold-topic", default=None, metavar="TOPIC",
+                    help="status topic (std_msgs/String) of a feeder that holds its last "
+                         "pose on purpose. Absent, or not in the bag: the normal limit "
+                         "everywhere")
+    ap.add_argument("--hold-state", default=DEFAULT_HOLD_STATE, metavar="PREFIX",
+                    help="the status text prefix while the feeder feeds the drone "
+                         "(default 'active')")
+    ap.add_argument("--hold-s", type=float, default=None, metavar="SECONDS",
+                    help="the declared hold in seconds (usually a factor of the trial): "
+                         "in the hold state the limit is this plus the normal limit")
+    ap.add_argument("--hold-drones", action="append", default=[], metavar="NAME",
+                    help="the drones the feeder feeds (repeatable, or comma-separated, "
+                         "default every drone)")
     ap.add_argument("--require", action="append", default=[], metavar="NAME",
                     help="a drone that must have recorded /NAME/ext_pose_age "
                          "(repeatable, or comma-separated)")
@@ -353,6 +479,10 @@ def main(argv=None) -> int:
                     help="print one JSON line with the per-drone numbers and exit 0 "
                          "(for a metadata probe with json: true)")
     args = ap.parse_args(argv)
+    if (args.hold_topic is None) != (args.hold_s is None):
+        ap.error("--hold-topic and --hold-s go together")
+    if args.hold_s is not None and not (args.hold_s >= 0 and math.isfinite(args.hold_s)):
+        ap.error(f"--hold-s must be a finite number of seconds >= 0, got {args.hold_s}")
 
     if not (args.bag / "metadata.yaml").is_file() and not any(args.bag.glob("*.mcap")) \
             and not any(args.bag.glob("*.db3")):
@@ -362,17 +492,33 @@ def main(argv=None) -> int:
     threshold = args.max_age_ms + max(0.0, args.expected_latency_ms)
     waived = requirements_waived(bag_start_utc(args.bag), args.required_from, args.backend)
     ages, flags = read_series(args.bag)
+    hold: Optional[HoldRule] = None
+    hold_summary: Optional[Dict[str, object]] = None
+    if args.hold_topic is not None:
+        statuses = read_statuses(args.bag, args.hold_topic)
+        drones = _names(args.hold_drones) or None
+        hold_summary = {"topic": args.hold_topic, "state": args.hold_state,
+                        "hold_s": args.hold_s, "limit_ms": threshold + args.hold_s * 1000.0,
+                        "drones": drones, "recorded": bool(statuses)}
+        if statuses:
+            hold = HoldRule(intervals=hold_intervals(statuses, args.hold_state),
+                            hold_ms=args.hold_s * 1000.0, drones=drones)
     verdicts = evaluate(ages, flags, max_age_ms=threshold,
                         min_consecutive=args.min_consecutive,
                         require=_names(args.require),
                         require_when_airborne=_names(args.require_when_airborne),
-                        waived=waived)
+                        waived=waived, hold=hold)
     rc, lines = report(verdicts, max_age_ms=threshold,
                        min_consecutive=args.min_consecutive, waived=waived)
+    if hold_summary is not None and not hold_summary["recorded"]:
+        lines.append(f"  hold: {args.hold_topic} not in the bag, the normal limit applies "
+                     f"everywhere")
     if args.summary_json:
         summary = {"max_age_ms": threshold, "min_consecutive": args.min_consecutive,
                    "expected_latency_ms": args.expected_latency_ms, "ok": rc == 0,
                    "drones": {v.name: v.as_summary() for v in verdicts}}
+        if hold_summary is not None:
+            summary["hold"] = hold_summary
         if waived:
             summary["requirements_waived"] = waived
         print(json.dumps(summary, sort_keys=True))
