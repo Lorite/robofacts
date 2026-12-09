@@ -747,6 +747,15 @@ def test_gate_override_reason_is_carried_into_the_gate(tmp_path):
 # output goes only to the run log so the operator terminal keeps the campaign
 # narrative instead of duplicating the log pane
 # --------------------------------------------------------------------------- #
+def test_the_stack_output_is_quiet_by_default_and_verbose_on_request():
+    """2026-12-09: quiet is the default, --verbose-stack prints the stack again, and the old
+    --quiet-stack flag is still accepted (the cockpit pre-types it)."""
+    ap = tr.build_parser()
+    assert ap.parse_args(["c.yaml"]).quiet_stack is True
+    assert ap.parse_args(["c.yaml", "--quiet-stack"]).quiet_stack is True
+    assert ap.parse_args(["c.yaml", "--verbose-stack"]).quiet_stack is False
+
+
 def test_quiet_children_hands_the_run_log_to_every_background_start(root, with_setup, pieces):
     factors, _, trial = pieces
     fake = FakeHooks()

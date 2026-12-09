@@ -3186,7 +3186,8 @@ def _voice_preflight(campaign: "cs.Campaign", config: RunnerConfig, *, execute: 
 # --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The arguments of ``trials run``."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("campaign", type=Path)
     roots.add_root_arguments(ap)
@@ -3232,12 +3233,17 @@ def main(argv=None) -> int:
                          "terminal is refused without it, because nobody could type "
                          "fly. Without a terminal, the operator steps are printed but "
                          "not waited on.")
-    ap.add_argument("--quiet-stack", action="store_true",
-                    help="child process output (stack, aux, recorder) goes only to "
-                         "the run log; the terminal keeps the campaign narrative — "
-                         "gate verdicts, trial status, dwell countdown, verify "
-                         "results. Made for the tmux cockpit, whose log pane "
-                         "already follows the full run log.")
+    # Quiet is the default since 2026-12-09 (the operator found the stack output in the runner's
+    # terminal too much during a rig day). --quiet-stack stays accepted, so older command lines
+    # and the cockpit's pre-typed line keep working.
+    ap.add_argument("--quiet-stack", dest="quiet_stack", action="store_true", default=True,
+                    help="the default: child process output (stack, aux, recorder) goes "
+                         "only to the run log, and the terminal keeps the campaign "
+                         "narrative (gate verdicts, trial status, dwell countdown, verify "
+                         "results). The cockpit's log pane follows the full run log.")
+    ap.add_argument("--verbose-stack", dest="quiet_stack", action="store_false",
+                    help="also print the child process output (stack, aux, recorder) in "
+                         "the terminal, as the runner did by default before 2026-12-09.")
     ap.add_argument("--gate-override", metavar="REASON",
                     help="proceed past a FAILED T-0 gate. The reason and the "
                          "failed checks are stamped into trial_metadata.json forever "
@@ -3253,6 +3259,11 @@ def main(argv=None) -> int:
                     help="continue the campaign after a blocked trial (the default stops, "
                          "because a stack that fails the gate usually fails it again). "
                          "Automatic for a campaign that names a `gate` factor.")
+    return ap
+
+
+def main(argv=None) -> int:
+    ap = build_parser()
     args = ap.parse_args(argv)
     roots.resolve_root_arguments(args)
     # Every setting the run reads (the backend, the adapters, the record profiles, the stop

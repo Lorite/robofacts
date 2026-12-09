@@ -68,7 +68,7 @@ usage: trials run [-h] [--experiments-root EXPERIMENTS_ROOT] [--set name=a[,b]]
                   [--include-unverified] [--limit LIMIT]
                   [--bags-root repo|external|PATH] [--execute] [--scratch]
                   [--action CMD] [--label WORD] [--slim] [--no-pause] [--quiet-stack]
-                  [--gate-override REASON] [--no-voice] [--keep-going]
+                  [--verbose-stack] [--gate-override REASON] [--no-voice] [--keep-going]
                   campaign
 
 Run the trials a campaign still needs.
@@ -115,10 +115,12 @@ options:
                         whose stdin is not a terminal is refused without it, because
                         nobody could type fly. Without a terminal, the operator steps
                         are printed but not waited on.
-  --quiet-stack         child process output (stack, aux, recorder) goes only to the run
-                        log; the terminal keeps the campaign narrative — gate verdicts,
-                        trial status, dwell countdown, verify results. Made for the tmux
-                        cockpit, whose log pane already follows the full run log.
+  --quiet-stack         the default: child process output (stack, aux, recorder) goes
+                        only to the run log, and the terminal keeps the campaign
+                        narrative (gate verdicts, trial status, dwell countdown, verify
+                        results). The cockpit's log pane follows the full run log.
+  --verbose-stack       also print the child process output (stack, aux, recorder) in
+                        the terminal, as the runner did by default before 2026-12-09.
   --gate-override REASON
                         proceed past a FAILED T-0 gate. The reason and the failed checks
                         are stamped into trial_metadata.json forever (an escape hatch
