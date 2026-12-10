@@ -1,4 +1,4 @@
-"""A person's decision about a recorded trial, kept beside the runner's files and never inside them (2026-10-22).
+"""A person's decision about a recorded trial, kept beside the runner's files and never inside them.
 
 The runner writes ``trial_metadata.json`` once, from the plan and the checks of
 that moment. Two things can still be wrong afterwards, and only a person can
@@ -20,8 +20,8 @@ records`` and the web UI follow without a second reading of the files.
 ``trials restore`` moves an excluded trial back and keeps its old
 ``exclusion.json`` as ``exclusion_restored_<time>.json``, so the history stays.
 
-Before 2026-10-22 this was a hand ``mv`` and a hand edit of the metadata, which
-left no reason for the index to show and destroyed the recorded value.
+A hand ``mv`` and a hand edit of the metadata would leave no reason for the index
+to show and would destroy the recorded value.
 
     trials exclude <exp> <trial> --reason "..." --category infrastructure [--by NAME] [--evidence PATH]
     trials restore <exp> <trial> [--reason "..."] [--by NAME]
@@ -44,7 +44,7 @@ from . import roots
 
 EXCLUSION_FILE = "exclusion.json"
 CORRECTIONS_FILE = "corrections.json"
-#: ``trials reverify`` (trial_reverify.py, 2026-11-04): the current verify steps run again.
+#: ``trials reverify`` (trial_reverify.py): the current verify steps run again.
 REVERIFICATION_FILE = "reverification.json"
 #: How the runner's ``abort_reason`` starts when a verify step failed after an action that
 #: returned 0 (trial_runner: an action failure is written first, as "action returned rc=").
@@ -152,7 +152,7 @@ def apply_reverification(metadata: Dict[str, Any], record: Optional[Dict[str, An
 
 
 def describe_reverification(record: Dict[str, Any]) -> str:
-    """``re-verified 2026-11-04 by lori: 3 of 3 steps pass, the abort is lifted (reason)``."""
+    """``re-verified 2026-11-04 by operator: 3 of 3 steps pass, the abort is lifted (reason)``."""
     steps = record.get("steps") or []
     passed = sum(1 for s in steps if s.get("rc") == 0)
     outcome = ("the abort is lifted" if record.get("lifts_abort") else
@@ -180,7 +180,7 @@ def apply_corrections(metadata: Dict[str, Any], corrections: Sequence[Dict[str, 
 
 
 def describe_exclusion(exclusion: Dict[str, Any]) -> str:
-    """``infrastructure: Wi-Fi stall (Alejandro, 2026-10-22)``: the one line a list shows."""
+    """``infrastructure: Wi-Fi stall (operator, 2026-10-22)``: the one line a list shows."""
     who = ", ".join(str(x) for x in (exclusion.get("by"), str(exclusion.get("date") or "")[:10]) if x)
     text = f"{exclusion.get('category') or 'other'}: {exclusion.get('reason') or 'no reason given'}"
     return f"{text} ({who})" if who else text
@@ -267,8 +267,8 @@ def check_not_being_written(root: Path, experiment: str, dirs: TrialDirs, *,
             raise DecisionError(f"{d} changed {age:.0f} s ago: the runner may still be writing "
                                 f"it. Wait {WRITE_QUIET_S} s after the trial ends.")
     from . import run_marker
-    # read_live, not read (2026-11-25, review B2-11): the marker of a runner killed with
-    # kill -9 refused every decision for 12 hours, although its process was gone.
+    # read_live, not read: with read, the marker of a runner killed with kill -9 would
+    # refuse every decision for 12 hours, although its process is gone.
     marker = run_marker.read_live(root, now=now)
     if marker and marker.get("experiment") == experiment:
         try:

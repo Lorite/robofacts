@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The kernel allows the receive buffer size that the CycloneDDS configuration requests.
 #
-# Why this exists (2026-08-19, the last lab day before Spain). The rig's
-# `cyclonedds_rig_lan.xml` carries `<SocketReceiveBufferSize min="16MB"/>`.
+# Why this exists (2026-08-19). A rig's CycloneDDS config carried
+# `<SocketReceiveBufferSize min="16MB"/>`.
 # Cyclone treats that as a HARD requirement: if the kernel cannot satisfy it,
 # `rmw_create_node` fails and EVERY node dies at construction:
 #
@@ -12,11 +12,10 @@
 #   RCLError: error creating node: rcl node's rmw handle is invalid
 #
 # `net.core.rmem_max` is NOT persistent across reboots unless someone wrote it
-# into /etc/sysctl.d/. The rig computer rebooted that morning, the value reverted to the
+# into /etc/sysctl.d/. The rig computer rebooted, the value reverted to the
 # 212992 default, and the whole stack died. The T-0 gate then reported SEVEN
 # failures - absent nodes, dead topics, a 0-frame mocap stream - none of which
-# was the cause, and the session spent an hour of a non-repeatable lab day
-# chasing symptoms.
+# was the cause, and the operators spent an hour chasing symptoms.
 #
 # That is exactly the failure shape this framework exists to prevent: a gate
 # that reports consequences instead of causes. One line here turns it into a
@@ -40,16 +39,17 @@ MIN_BYTES="$(pf_arg min_bytes "")"
 # RMW_IMPLEMENTATION is unset, is rmw_fastrtps_cpp) there is no Cyclone config to
 # demand a buffer, so the check does not apply. Without this skip, a project made
 # by `trials init` failed its first gate on any machine without a CycloneDDS
-# config (the package's CI, 2026-10-15). A lab container that sets
+# config (the package's CI, 2026-10-15). A container that sets
 # RMW_IMPLEMENTATION=rmw_cyclonedds_cpp keeps the FAIL on an unset CYCLONEDDS_URI.
 if [ -z "$CONFIG" ] && [ "${RMW_IMPLEMENTATION:-}" != "rmw_cyclonedds_cpp" ]; then
     pf_skip "RMW_IMPLEMENTATION is '${RMW_IMPLEMENTATION:-unset, so the ROS 2 default}', not rmw_cyclonedds_cpp: no CycloneDDS buffer requirement applies"
 fi
 
 # --- resolve the active config ------------------------------------------------
-# Unreadable is a FAIL, never a skip: on this rig an unset CYCLONEDDS_URI is
-# itself the documented FALSE-DEAD TRAP (bash does not source /etc/zsh/zshenv),
-# so a check that cannot see the config cannot speak for the stack either.
+# Unreadable is a FAIL, never a skip: with CycloneDDS selected, an unset CYCLONEDDS_URI
+# usually means that the shell did not load the environment that sets it (bash does not
+# source /etc/zsh/zshenv), so a check that cannot see the config cannot speak for the
+# stack either.
 if [ -z "$CONFIG" ]; then
     [ -n "${CYCLONEDDS_URI:-}" ] \
         || pf_fail "CYCLONEDDS_URI is unset in this shell, so the active DDS config is unknown - run the gate under zsh -lc, or pass config=<path>"

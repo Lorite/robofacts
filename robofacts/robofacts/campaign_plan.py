@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """The planner: which cells of a campaign are still missing.
 
-Joins the Phase 2 campaign (what we *want*) to the Phase 1 index (what we
-*have*) and answers the operational question directly: **you already have 6 of
-these, run the other 12.** The words are the SAC 2027 paper's (2026-10-16): a
-campaign is *wanted*, *covered* and *still missing* per cell.
+Joins the campaign (what we *want*) to the trial index (what we *have*) and
+answers the operational question directly: **you already have 6 of these, run
+the other 12.** A campaign is *wanted*, *covered* and *still missing* per cell.
 
 The join
 --------
@@ -16,7 +15,7 @@ distinction between ``720`` and ``"720"`` and a coverage count must not.
 
 What counts as already covered
 ------------------------------
-Only **usable** trials, by default — the Phase 1 three-state split exists
+Only **usable** trials, by default — the index's three-state split exists
 precisely so an aborted or contract-violating bag cannot quietly satisfy a cell.
 ``--include-unverified`` relaxes that for pre-contract data, and says so in the
 output rather than blurring the two.
@@ -70,10 +69,9 @@ class PlannedCell:
     def recorded(self) -> int:
         """Every recorded trial of this cell, whatever its status.
 
-        The repetition numbers of the trials still to fly continue after these
-        (2026-10-13): numbering restarted at 1 in every runner invocation, so
-        two trials of one cell flown on different days both said
-        ``repetition: 1`` (the adoption test of the SAC 2027 framework paper).
+        The repetition numbers of the trials still to run continue after these.
+        A numbering that restarts at 1 in every runner invocation gives two
+        trials of one cell run on different days both ``repetition: 1``.
         A blocked attempt records no bag and is not counted, so its retry gets
         the same number.
         """
@@ -108,7 +106,7 @@ class Plan:
         return self.wanted - self.needed
 
     def to_dict(self) -> Dict[str, Any]:
-        """Machine-readable plan, for the runner (Phase 4) and the UI (Phase 5)."""
+        """Machine-readable plan, for the runner and the web interface."""
         return {
             "campaign": self.campaign.name,
             "experiment": self.campaign.experiment,
@@ -143,8 +141,8 @@ def _match_keys(campaign: cs.Campaign) -> Tuple[Dict[str, str], List[str]]:
     Every factor of the experiment that has a metadata key takes part, not only
     the ones the campaign names: a factor the campaign leaves out is planned at
     its default, so a trial recorded at another level of it is not this
-    campaign's trial (2026-10-21: ``combined_map`` names no ``world`` and claimed
-    the industrial-world flights). Unmatchable factors are reported only when
+    campaign's trial (otherwise a campaign that names no ``world`` claims the
+    trials of every world). Unmatchable factors are reported only when
     the campaign names them, since only then could they narrow the match.
 
     A factor declared ``coverage: any`` takes part only when the campaign FILE
@@ -221,7 +219,7 @@ def build_plan(campaign: cs.Campaign, trials: List[ti.Trial],
 
 
 # --------------------------------------------------------------------------- #
-# Execution order (2026-10-01, randomized complete blocks)
+# Execution order (randomized complete blocks)
 # --------------------------------------------------------------------------- #
 @dataclass
 class ScheduledTrial:
@@ -254,10 +252,10 @@ def execution_order(plan: Plan) -> List[ScheduledTrial]:
     what is still needed, so its order differs from the first session's. The
     attempt ledger records what actually ran.
 
-    Repetition numbers (2026-10-13): the k-th trial a cell still needs gets
+    Repetition numbers: the k-th trial a cell still needs gets
     ``repetition = cell.recorded + k``, so the number counts the cell's trials
-    across invocations. The blocks and the shuffle still use k, so the order
-    of any schedule is exactly what it was before this change.
+    across invocations. The blocks and the shuffle use k, so the numbering does
+    not change the order of a schedule.
     """
     order = plan.campaign.order or {}
     pending = [(cell, rep) for cell in plan.cells

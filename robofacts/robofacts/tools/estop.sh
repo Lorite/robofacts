@@ -55,7 +55,7 @@ find_robots_config() {
 }
 CONFIG="$(find_robots_config)"
 # The directory that holds the robofacts package, for the host resolver. readlink -f, because
-# scripts/estop.sh is usually a symlink to this file.
+# a project's own estop.sh is often a symlink to this file.
 PKG_PARENT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 HOST_LEVEL=""
 ACTION="estop"
@@ -83,14 +83,14 @@ done
 
 [ -f "$CONFIG" ] || { echo "Robot config not found: $CONFIG" >&2; exit 2; }
 
-# Write one record per robot to stdout: ten fields, each ended by a NUL byte (2026-11-25).
+# Write one record per robot to stdout: ten fields, each ended by a NUL byte.
 # The fields: kind (ROBOT, SKIP, BAD or ERROR), name, host, container, shell, verified, command,
 # description, why this host, and the hostname inside the target's container ("-" when unknown).
 # A SKIP or BAD record carries its reason in the third field, an ERROR record its message in the
-# second. Before 2026-11-25 the records were TAB-separated lines: a multi-line command ran only
-# its first line, its second line became a robot of its own, and a stop written as a plain
-# string (the form the skeleton robots.yaml documents) crashed the reader, so the robots after it
-# got no stop while the script reported success.
+# second. TAB-separated lines would break: a multi-line command would run only its first line,
+# its second line would become a robot of its own, and a stop written as a plain string (the
+# form the skeleton robots.yaml documents) would crash the reader, so the robots after it would
+# get no stop while the script reported success.
 read_config() {
     python3 - "$CONFIG" "$ACTION" "$ROBOT" "$HOST_LEVEL" "$PKG_PARENT" <<'PY'
 import sys, yaml
@@ -188,24 +188,23 @@ quote() {
 #
 # RIG_HOST overrides the rig's ssh alias (the resolver applies it, host_registry
 # robot_targets: the registry's rig level, or every non-local host of a robot
-# without host_level), the same knob rig_tmux.sh grew in 36925616ac. The rig moves between networks (rig router
-# on-site, a VPN when remote, the old lab LAN as legacy) and each has its
-# own ssh alias, so the config cannot name one alias that is always right.
-# Retarget the whole e-stop with one variable instead of editing this file
-# under pressure:
+# without host_level). A rig can move between networks (a rig router on-site, a VPN
+# when remote) and each has its own ssh alias, so the config cannot name one alias
+# that is always right. Retarget the whole e-stop with one variable instead of
+# editing this file under pressure:
 #
-#   RIG_HOST=<rig-host-vpn> ./scripts/estop.sh
+#   RIG_HOST=<rig-host-vpn> trials tool estop.sh
 #
-# RIG_CONTAINER overrides the container the same way (2026-09-23). Needed when
-# the stack runs on the LAPTOP (bench tests, campaigns with execution_host
-# laptop): the config names the rig's ros2_jetson_dev, which does not exist
-# here, so without this the stop would ssh to the rig and reach a server that
-# is not flying the drone. With the laptop's container named, the local docker
-# inspect below succeeds and the stop goes straight into it:
+# RIG_CONTAINER overrides the container the same way. Needed when the stack runs
+# on the operator's computer (bench tests, campaigns with execution_host laptop):
+# the config names the rig's container, which does not exist here, so without
+# this the stop would ssh to the rig and reach a server that is not running the
+# robot. With the local container named, the local docker inspect below succeeds
+# and the stop goes straight into it:
 #
-#   RIG_CONTAINER=ros2_humble_dev ./scripts/estop.sh --robot robot1
+#   RIG_CONTAINER=<local container> trials tool estop.sh --robot robot1
 #
-# Where the stop runs, "here" detection (2026-11-17): TRIALS_DOCKERENV only lets the tests
+# Where the stop runs, "here" detection: TRIALS_DOCKERENV only lets the tests
 # point the container check at a file of their own.
 DOCKERENV="${TRIALS_DOCKERENV:-/.dockerenv}"
 build_command() {
@@ -214,22 +213,22 @@ build_command() {
     [ -n "${RIG_CONTAINER:-}" ] && [ "$container" != "-" ] && container="$RIG_CONTAINER"
     [ "$container" = "-" ] && container=""
 
-    # WHERE ARE WE? The config names the host as seen FROM THE LAPTOP, but the
-    # e-stop gets typed wherever the operator happens to be standing, and on
-    # 2026-08-14 that was a tmux pane ON THE RIG: `ssh <robot host>` does not
-    # resolve there (the alias lives in the laptop's ssh config, and the rig
-    # router has no DNS), so the e-stop FAILED during a real flyaway. Detect the
-    # two on-rig cases and skip the hops that would fail — fewer hops is also
-    # strictly better for a stop signal:
+    # WHERE ARE WE? The config names the host as seen FROM THE OPERATOR'S
+    # COMPUTER, but the e-stop gets typed wherever the operator happens to be
+    # standing, for example a tmux pane ON THE RIG: `ssh <robot host>` does not
+    # resolve there (the alias lives in the operator computer's ssh config, and
+    # a rig router may have no DNS), so the e-stop fails, as it once did during a
+    # real flyaway. Detect the two on-rig cases and skip the hops that would
+    # fail. Fewer hops is also strictly better for a stop signal:
     #
     #   1. Already INSIDE THE TARGET'S container (/.dockerenv exists and the
     #      hostname is the target's container_hostname, or the target names no
     #      container_hostname): run the command directly. There is no docker
     #      CLI in here; the network environment is exactly the one the rig uses.
-    #      Before 2026-11-17 ANY container counted, so a stop typed in the
-    #      laptop's container, or the web interface's stop
-    #      button served from it, ran the Orin's stop on the laptop and relied on
-    #      Wi-Fi discovery, which the robot computer's unicast-only config does not offer. Inside
+    #      If ANY container counted, a stop typed in the operator computer's
+    #      container, or the web interface's stop button served from it, would
+    #      run the robot computer's stop locally and rely on network discovery,
+    #      which a unicast-only robot configuration does not offer. Inside
     #      another container the ssh path below is taken (the container has the
     #      host's ssh config, the runner uses the same path).
     #   2. On a host where THIS ROBOT'S container is running (docker inspect
@@ -237,21 +236,21 @@ build_command() {
     #      container_hostname, or the target names no container_hostname): we
     #      ARE the rig host, so docker exec locally and skip ssh.
     #
-    # Case 2 used to trust the container's name alone. The documented examples
-    # give the robot's container the same name as a common local dev container,
-    # so on a laptop with that container a stop for the robot computer went
-    # into the laptop's own container (2026-11-25). Now a container of that
-    # name whose hostname differs from the declared container_hostname is
-    # another machine's twin, and the stop goes over ssh to the declared host.
+    # Case 2 does not trust the container's name alone. A robot's container
+    # often has the same name as a common local dev container, so on an
+    # operator's computer with that container a stop for the robot computer
+    # would go into the local container. A container of that name whose
+    # hostname differs from the declared container_hostname is another
+    # machine's twin, and the stop goes over ssh to the declared host.
     # RIG_CONTAINER names a container on purpose, so it skips that check. A
-    # target without container_hostname keeps the old rule, so declare it.
-    # RIG_HOST keeps overriding the remote alias for the
-    # laptop-side cases (rig router vs VPN vs old lab LAN).
+    # target without container_hostname keeps the name-only rule, so declare it.
+    # RIG_HOST keeps overriding the remote alias for the cases on the
+    # operator's computer (rig router or VPN).
     #
     # Case 1 still runs the command in the declared login shell, bounded by the inner limit, as
-    # robot_action.sh does. Before 2026-11-25 it ran in the `bash -c` of the caller below, so in
-    # a container that sets its middleware configuration only in /etc/zsh/zshenv (see the zsh
-    # note below) the stop ran without discovery: it reached nothing and could still exit 0.
+    # robot_action.sh does. In the `bash -c` of the caller below, a container that sets its
+    # middleware configuration only in /etc/zsh/zshenv (see the zsh note below) would run the
+    # stop without discovery: it would reach nothing and could still exit 0.
     if [ -n "$container" ] && [ -f "$DOCKERENV" ] \
         && { [ "$chost" = "-" ] || [ "$(hostname)" = "$chost" ]; }; then
         printf '%s' "timeout -k 2 $INNER_TIMEOUT $shell -lc $(quote "$inner")"
@@ -325,7 +324,7 @@ if [ "$READER_RC" -ne 0 ]; then
     READER_FAILED=1
     echo "The robot config reader failed (exit $READER_RC) after ${#KIND[@]} robot(s): any robot after them gets NO stop." >&2
 fi
-# Robots whose stop entry cannot be used (2026-11-25): they get no stop, and each one counts
+# Robots whose stop entry cannot be used: they get no stop, and each one counts
 # as a failed stop, in --list, in --dry-run and in the real stop.
 BAD=()
 for i in "${!KIND[@]}"; do

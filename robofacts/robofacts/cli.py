@@ -301,7 +301,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     from . import backend
     # argparse names a parser without its own prog after sys.argv[0], so `trials index
-    # --help` printed "usage: trials [-h] ..." without the command (2026-11-25). The modules
+    # --help` would print "usage: trials [-h] ..." without the command. The modules
     # keep their own name when they run alone (a shim, python -m).
     saved = list(sys.argv)
     sys.argv[:1] = [f"trials {name}"]

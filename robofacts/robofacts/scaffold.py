@@ -81,11 +81,11 @@ DATA_PREFIXES = ("bags_", "recordings_")
 #: Larger files are data or assets, not declarations, and are reported instead of copied.
 MAX_COPY_BYTES = 1_000_000
 #: The files the framework reads by name, and the per-experiment metadata templates. With the
-#: copied campaigns they are where a copy starts (2026-10-15). A file at the top level or under
+#: copied campaigns they are where a copy starts. A file at the top level or under
 #: scripts/ is copied only when one of them, or a file copied because of them, names it. A file
 #: under config/ that none names is copied but listed for review, because a launch file of a
 #: package outside the experiment may load it. An experiment also holds files that belong to
-#: its own history (an AGENTS.md, a design note such as GATE_LOG_TODO.md, the scripts and
+#: its own history (an AGENTS.md, a design note, the scripts and
 #: predictions of one study, a network configuration file for one host), and a copy that keeps them
 #: describes the source.
 DECLARATIONS = ("config/factors.yaml", "config/trial_metadata_schema.yaml",
@@ -418,8 +418,8 @@ def _print_copy_report(args, report: CopyReport) -> None:
         for path in report.unreferenced_config:
             print(f"  {path}")
     first = f"campaigns/{report.campaigns[0]}.yaml" if report.campaigns else "campaigns/<c>.yaml"
-    # Only the files the copy has: a RUNBOOK.md is copied when the source has one, and the
-    # line used to name it for every copy (2026-11-25).
+    # Only the files the copy has: a RUNBOOK.md is copied when the source has one, so the
+    # line names it only then.
     prose = ", ".join(["README.md (the design)"]
                       + [name for name in ("RUNBOOK.md", "scripts/") if (target / name).exists()])
     what = "the prose and the trial scripts" if (target / "scripts").is_dir() else "the prose"

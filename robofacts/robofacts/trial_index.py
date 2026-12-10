@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Cross-experiment trial index and coverage report.
 
-Answers the question that used to need reading notebooks: **which combinations
+Answers the question that otherwise needs reading notebooks: **which combinations
 do we already have bags for, and which cells are still empty?**
 
 Where the axes come from
 ------------------------
-Not guessed. Fields marked ``factor: true`` in the Phase 0 contract
+Not guessed. Fields marked ``factor: true`` in the metadata contract
 (``trial_metadata_schema.py``) are the declared axes; anything else that
 actually varies within an experiment is offered as a *discovered* axis. That
 keeps the grid meaningful when a factor is renamed — the contract moves and the
@@ -16,22 +16,20 @@ Health, not just counts
 -----------------------
 A coverage grid built on bad metadata looks authoritative while being wrong, so
 every row carries its contract verdict. Trials that violate the schema are
-counted separately and never silently inflate a cell — the audit found 63 of 179
-existing trials missing ``aborted`` alone. Aborted trials are likewise counted
-apart from usable ones: 22 walking-robot trials really were aborted, and a cell showing
-"22 bags" that are all aborted is worse than a cell showing zero.
+counted separately and never silently inflate a cell. Aborted trials are likewise
+counted apart from usable ones: a cell showing "22 bags" that are all aborted is
+worse than a cell showing zero.
 
 Usage
 -----
     # what varies, per experiment
-    python3 experiments/common/scripts/trial_index.py --summary
+    trials index --summary
 
     # a coverage grid over chosen axes
-    python3 .../trial_index.py --experiment my_experiment \\
-        --factors detector_backend,arm_camera_mode
+    trials index --experiment my_experiment --factors controller,speed
 
-    # a report to drop into Obsidian
-    python3 .../trial_index.py --report /tmp/coverage.md
+    # a markdown report
+    trials index --report /tmp/coverage.md
 """
 
 from __future__ import annotations
@@ -63,20 +61,20 @@ NON_FACTOR_FIELDS = {
     "bag_label", "battery_start_v", "battery_end_v", "demo_returncode",
     "record_duration_sec", "preflight",
     # Which disk the bytes went to (repo or external:<path>, written by the
-    # runner since 2026-08-04). Provenance an offload needs, not an axis the
+    # runner). Provenance an offload needs, not an axis the
     # experiment varies: grouping results by storage medium would be noise.
     "bag_storage",
-    # Which commit produced the trial (written by the runner since 2026-08-04).
+    # Which commit produced the trial (written by the runner).
     # Provenance, never an axis: grouping coverage by code version would open a
     # new level on every commit, so every cell of every campaign would go back
-    # to STILL TO FLY after any change to the repo.
+    # to still missing after any change to the repo.
     "code_version",
-    # The runner's --scratch marker (2026-08-12). A scratch bag should never be
+    # The runner's --scratch marker. A scratch bag should never be
     # loaded at all (bags_scratch/ is not in the allow-list below), and if one
     # is ever moved into bags/ by hand its status is forced to excluded, so
     # neither field can be an axis of anything.
     "scratch", "scratch_label",
-    # Why the trial has its domain (2026-10-06): provenance of `domain`.
+    # Why the trial has its domain: provenance of `domain`.
     "domain_basis",
 }
 
@@ -112,13 +110,13 @@ class Trial:
     metadata: Dict[str, Any]
     problems: List[str] = field(default_factory=list)
     is_issue_bag: bool = False
-    #: A person's decisions beside the bag (trial_decisions.py, 2026-10-22).
+    #: A person's decisions beside the bag (trial_decisions.py).
     #: ``metadata`` is the recorded metadata with ``corrections`` applied on
     #: top; ``recorded`` is trial_metadata.json as the runner wrote it.
     corrections: List[Dict[str, Any]] = field(default_factory=list)
     exclusion: Optional[Dict[str, Any]] = None
     recorded: Optional[Dict[str, Any]] = None
-    #: ``trials reverify`` (2026-11-04): the current verify steps run again on
+    #: ``trials reverify``: the current verify steps run again on
     #: the bag. When it lifts the abort, ``metadata`` is the lifted copy.
     reverification: Optional[Dict[str, Any]] = None
 
@@ -140,10 +138,11 @@ class Trial:
     def has_bag_data(self) -> bool:
         """Is there actually a recording here, or only a claim of one?
 
-        Belt to the runner's braces. A directory holding trial_metadata.json
-        and nothing else is not a trial — and it is the shape a *remote* run
-        used to leave behind on the laptop when the recording on the rig had
-        failed, so it counted as coverage while the real bag never existed.
+        A second check after the runner's own. A directory holding
+        trial_metadata.json and nothing else is not a trial. It is the shape a
+        *remote* run can leave behind on the operator's computer when the
+        recording on the rig failed, and it would count as coverage while the
+        real bag never existed.
         """
         if not self.bag_dir.is_dir():
             return False
@@ -264,7 +263,7 @@ def unmounted_recordings(experiments_root: Path, experiment: str) -> Dict[Path, 
 
 def require_recordings_mounted(experiments_root: Path, experiment: str) -> None:
     """Raise RecordingsNotMounted when recordings of ``experiment`` lie on a disk that is not
-    mounted (2026-11-25, review B2-8). Coverage computed without them reads covered cells as
+    mounted. Coverage computed without them reads covered cells as
     missing, and a run would record those cells again. ``trials plan`` and the runner
     (run_plan, which the CLI and the web interface share) call it before they plan."""
     missing = unmounted_recordings(experiments_root, experiment)
@@ -291,13 +290,12 @@ def load_trials(experiments_root: Optional[Path] = None,
         validate_metadata = None
 
     # The slim directories carry a COPY of trial_metadata.json alongside the
-    # slim bag, so counting them naively doubled coverage for every
-    # slimmed trial — which is why they were excluded outright. They are read
-    # again now, deduplicated by trial_id with the full bag winning, because
-    # excluding them made every REMOTELY recorded trial invisible: the runner
-    # records on the rig and syncs only the slim copy back, so a trial flown
-    # from the laptop UI could never appear in the laptop's own coverage view
-    # (2026-07-29, first runner flight).
+    # slim bag, so counting them naively would double coverage for every
+    # slimmed trial. They are read, deduplicated against their full bag (below)
+    # with the full bag winning, because excluding them would make every
+    # REMOTELY recorded trial invisible: the runner records on the rig and syncs
+    # only the slim copy back, so a trial started from another machine's web
+    # interface could never appear in that machine's own coverage view.
     experiments = [experiment] if experiment else None
     refuse_another_backends_stack(experiments_root, experiment)
     trials: List[Trial] = []
@@ -334,10 +332,9 @@ def load_trials(experiments_root: Optional[Path] = None,
         # Dedupe ONLY a slim copy against its own full bag. A slim copy is
         # named after its full bag plus "_slim" (slim_bag.py), so the key is the
         # experiment plus the directory name without that suffix. Keying on
-        # trial_id was wrong: the notebook-era trials all carry the generic id
-        # "trial_001", so every slim copy after the first one with that id was
-        # dropped although it was a different recording (65 trials invisible,
-        # found 2026-10-01 by the retrospective analysis for the SAC paper).
+        # trial_id would be wrong: older trials may all carry a generic id such
+        # as "trial_001", so every slim copy after the first one with that id
+        # would be dropped although it is a different recording.
         exp = meta_path.parents[2].name
         is_slim = meta_path.parents[1].name.endswith("_slim")
         stem = meta_path.parent.name
@@ -355,9 +352,9 @@ def load_trials(experiments_root: Optional[Path] = None,
             bag_dir=meta_path.parent,
             metadata=metadata,
             problems=problems,
-            # startswith, not equality: bags_issues_slim must quarantine too — an
-            # exact match let a usable-by-metadata bag in bags_issues_slim keep
-            # counting as coverage (2026-07-31, the retune-quarantined cv trial).
+            # startswith, not equality: bags_issues_slim must quarantine too. An
+            # exact match would let a usable-by-metadata bag in bags_issues_slim
+            # keep counting as coverage.
             is_issue_bag=any(p in issue_dirs for p in meta_path.parts),
             corrections=corrections,
             exclusion=td.read_exclusion(meta_path.parent),
@@ -371,7 +368,7 @@ def load_trials(experiments_root: Optional[Path] = None,
 # Axes
 # --------------------------------------------------------------------------- #
 def declared_factors(experiment: str, experiments_root: Optional[Path] = None) -> List[str]:
-    """Factors the Phase 0 contract declares for this experiment."""
+    """Factors the metadata contract declares for this experiment."""
     try:
         from .trial_metadata_schema import load_schema
         return load_schema(experiment, experiments_root).factors
@@ -436,7 +433,7 @@ def missing_combinations(cells: List[Cell], factors: List[str]) -> List[Tuple[st
 
     The levels are taken from what has been recorded, so this answers "which
     combinations of things we have actually used are still missing", not "every
-    conceivable combination" — the latter needs the Phase 2 campaign spec.
+    conceivable combination" — the latter needs the campaign spec.
     """
     if not factors:
         return []
@@ -496,7 +493,7 @@ def render_report(trials: List[Trial], experiments_root: Path,
     out.append(f"**{len(trials)} recorded trials** — {counts['usable']} usable, "
                f"{counts['unverified']} unverified, {counts['excluded']} excluded.")
     out.append("")
-    # The backend's own folder and word, not those of one backend for all (2026-11-25).
+    # The backend's own folder and word, not those of one backend for all.
     from . import backend
     issues = backend.record_dirs(experiments_root)["issues"]
     try:
@@ -526,13 +523,13 @@ def render_report(trials: List[Trial], experiments_root: Path,
 
         if not factors_override:
             # The grid shows three axes. An axis with one value among these trials says
-            # nothing, so the axes that vary come first (found 2026-11-25: a single-level
-            # execution_host took one of the three places, and an 8-cell campaign showed as
+            # nothing, so the axes that vary come first (otherwise a single-level
+            # execution_host takes one of the three places, and an 8-cell campaign shows as
             # 4 cells of 2).
             factors = sorted(factors, key=lambda f: not varies(f))
         used = factors[:3]
         # Only the axes left out of the grid that DO vary: after the sort above, the slots
-        # after the third one hold the constant axes, which the note used to call varying.
+        # after the third one hold the constant axes, which the note must not call varying.
         also = [f for f in factors[3:] if varies(f)][:5]
         out.append(f"{len(subset)} trial(s). Axes: {', '.join(f'`{f}`' for f in used)}"
                    + (f" _(also varying: {', '.join(also)}; choose the grid's axes "
@@ -567,7 +564,7 @@ def render_report(trials: List[Trial], experiments_root: Path,
 
 
 # --------------------------------------------------------------------------- #
-# Domain and the condition-space view (2026-10-06, SAC 2027 framework paper)
+# Domain and the condition-space view
 # --------------------------------------------------------------------------- #
 DOMAINS = ("simulation", "hardware")
 
@@ -575,7 +572,7 @@ DOMAINS = ("simulation", "hardware")
 class DomainResolver:
     """The domain of a trial: recorded by the runner, else derived, else unknown.
 
-    Trials recorded before 2026-10-06 carry no ``domain``. For them it is
+    Trials recorded by an older runner carry no ``domain``. For them it is
     DERIVED from the same two sources the runner uses (a factor level's
     ``domain:`` map in factors.yaml, then runner.yaml's ``simulation:``) and
     marked derived. An experiment with no runner.yaml, or one that does not

@@ -30,7 +30,7 @@ PARALLEL_SAFE_CHECKS = frozenset({"battery", "drone_armable", "ekf_convergence"}
 #: Checks that must run alone, and why.
 SEQUENTIAL_CHECKS = {
     "crazyflie_radio_battery": (
-        "opens its own link on the Crazyradio (cflib, 2026-11-04), which allows one user at a "
+        "opens its own link on the Crazyradio (cflib), which allows one user at a "
         "time, so it must not race another radio check; it runs in the pre-launch stage, before "
         "crazyflie_server takes the radio"),
 }

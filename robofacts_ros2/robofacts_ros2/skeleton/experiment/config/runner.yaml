@@ -69,7 +69,7 @@ hosts:
     local: true
   # rig:
   #   host: my-robot-host              # an ssh alias
-  #   container: ros2_humble_dev       # required: every command runs in it (docker exec -i)
+  #   container: my_container          # required: every command runs in it (docker exec -i)
   #   shell: zsh
   #   workspace: /workspaces/my_project
   #   ws_setup: /workspaces/my_project/ros2_ws/install/setup.zsh

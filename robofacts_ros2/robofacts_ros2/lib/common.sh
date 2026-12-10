@@ -70,7 +70,7 @@ pf_service_exists() {
 #
 # `ros2 service list` is a NAME lookup across the whole DDS domain, so it is
 # satisfied by any participant on the network - a foreign machine's stack, or a
-# stale endpoint whose node is already gone. On 2026-08-18 the rig saw
+# stale endpoint whose node is already gone. On 2026-08-18 a rig saw
 # /all/emergency advertised while `ros2 node list` was EMPTY and the only topics
 # were /parameter_events and /rosout, and the name-only e-stop gate PASSED
 # against a kill path that did not exist. Resolving the owner turns a name match

@@ -1,12 +1,12 @@
-"""Run a recorded trial's verify steps again, after a verify rule was fixed (2026-11-04).
+"""Run a recorded trial's verify steps again, after a verify rule was fixed.
 
 The runner judges a bag once, with the verify steps of that moment. When a step
 was wrong (a rule written for one mode that misfires in another), the trial
-stays ``aborted`` although its data is valid, and the only ways out were to fly
-it again or to edit ``trial_metadata.json`` by hand, which robofacts never does.
-The first case was ``20261029T162519_hover_s-60_pose_feed-none_rep01`` of
-an experiment that flies a drone: the receive-rate rule of the mocap
-flights failed a Flow-deck-only hover whose every block arrived at its rate.
+stays ``aborted`` although its data is valid, and without this command the only
+ways out would be to run it again or to edit ``trial_metadata.json`` by hand,
+which robofacts never does. For example, a receive-rate rule written for one
+pose source can fail a trial that used another source, although every block
+of that trial arrived at its rate.
 
 ``trials reverify <exp> <trial> --reason "..."`` finds the trial's campaign and
 factor values in ``runs/attempts.jsonl`` (with the corrections of ``trials amend`` on
@@ -30,7 +30,7 @@ decision (``trials exclude``).
 
 Run it where the trial's record lives, the host that recorded it (the robot computer's
 container for the rig trials), inside the dev container (the steps read bags
-with the backend's reader). The archive and the laptop's staging copy mirror that host
+with the backend's reader). An archive or a staging copy on another computer mirrors that host
 with ``rsync --delete``, so a ``reverification.json`` written into a copy is
 deleted by the next sync. The bag read is the full bag when it holds a storage
 file, else its slim copy.
@@ -98,9 +98,9 @@ def corrected_inputs(experiments_root: Path, experiment: str, values: Dict[str, 
     """The factor values and launch arguments of a trial as a person corrected them.
 
     ``trials amend`` writes corrections.json, and the index counts the trial in the corrected
-    cell. A re-verify that rendered the ledger's values instead checked a trial amended from
-    ``slow`` to ``fast`` with ``--rate slow``, and a pass then counted it in the ``fast`` cell
-    (2026-11-25). The newest correction of each factor wins, as in
+    cell. A re-verify that rendered the ledger's values instead would check a trial amended
+    from ``slow`` to ``fast`` with ``--rate slow``, and a pass would then count it in the
+    ``fast`` cell. The newest correction of each factor wins, as in
     ``trial_decisions.apply_corrections``. A recorded launch argument that a corrected level
     drives takes the corrected level's value, the other ones stay as recorded.
     """

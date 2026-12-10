@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The Crazyflie's battery voltage read over the radio with cflib, BEFORE the stack starts (a
-# pre-launch check, "stage": "pre_launch"). Born 2026-11-04: trial 20261104T132935 launched the
-# whole stack and failed the T-0 gate after 32 s on "battery 3.758 V below 3.85", after a 60 s
-# hover on the same battery. The T-0 `battery` check reads the stack's ROS topic; this one opens
-# its own link, so it runs only while no crazyflie_server holds the Crazyradio.
+# pre-launch check, "stage": "pre_launch"). Why this exists (2026-11-04): a trial launched the
+# whole stack and only then failed the T-0 gate after 32 s on "battery 3.758 V below 3.85". The
+# T-0 `battery` check reads the stack's ROS topic. This one opens its own link, so it runs only
+# while no crazyflie_server holds the Crazyradio.
 #
 #   crazyflie_radio_battery.sh uri=radio://0/80/2M/E7E7E7E7E7 min_v=3.85 [samples=5] [timeout_s=20]
 #

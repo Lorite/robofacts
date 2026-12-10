@@ -12,7 +12,7 @@
 #
 #   ros_param_equals.sh node=/camera param=depth_module.visual_preset expected=3 [timeout_s=10]
 #
-# Arrays (2026-11-09): Humble prints `Double values are:
+# Arrays: Humble prints `Double values are:
 # array('d', [-0.6, 0.7])` (or a plain list for strings); declare `expected=[-0.6, 0.7]` and the
 # lists compare element by element, numbers numerically, the rest as text.
 # Numbers compare numerically (4 equals 4.0), everything else as text, case

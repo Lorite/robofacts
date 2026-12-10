@@ -3,7 +3,7 @@
 robofacts Explore never applies anything: a value worth keeping goes back into the
 declarations as a reviewed change. This module finds the candidates for that change,
 read-only, so the run page can say *where* instead of leaving the search to the
-scientist (2026-10-17):
+scientist:
 
 * the stack's **launch file**, a line that names the parameter. When the line takes
   a ``LaunchConfiguration('<arg>')``, the value comes from that launch argument: its

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # No operator stop latch is younger than 120 s.
 #
-# Every robots.yaml stop command writes the stop latch FIRST. On the lab
-# day of 2026-10-07 the T-0 gate passed 62 s after a latch was written, because
-# only the setup step and the flight action's start read it. This check puts the
+# Every robots.yaml stop command writes the stop latch FIRST. Without this check
+# a T-0 gate can pass a minute after a latch was written, because only the
+# setup step and the flight action's start read it. This check puts the
 # same rule in the gate, so a fresh latch refuses before the operator is asked to
 # pose the rig. The 120 s limit is NOT an argument: it is STOP_LATCH_MAX_AGE_S in
-# experiments/common/scripts/stop_latch_clear.py, the one constant the setup step
+# robofacts/stop_latch_clear.py, the one constant the setup step
 # and the flight actions use too. The detail ends with age_s=<seconds> (or
 # age_s=none), the measured value the gate log and the trial metadata keep.
 #

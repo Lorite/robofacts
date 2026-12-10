@@ -4,17 +4,16 @@
 # terminal had no DDS discovery, so the kill command could not have reached the
 # drone while everything else looked fine.
 #
-# Why a name match is not enough (2026-08-18)
-# -------------------------------------------
+# Why a name match is not enough
+# ------------------------------
 # `ros2 service list` resolves names across the WHOLE DDS domain, so it is
-# satisfied by any participant on the network. That morning the rig advertised
+# satisfied by any participant on the network. On 2026-08-18 a rig advertised
 # /all/emergency while `ros2 node list` was EMPTY and the only topics were
-# /parameter_events and /rosout - a foreign or stale participant. The old
-# name-only gate PASSED against a kill path that did not exist, which is exactly
-# the "the stop can be aimed at the wrong machine entirely" failure the flight
-# checklist says this gate exists to catch.
+# /parameter_events and /rosout - a foreign or stale participant. A name-only
+# gate PASSES against a kill path that does not exist, which is exactly the
+# failure this gate exists to catch: a stop aimed at the wrong machine.
 #
-# So the gate now resolves the OWNING NODE, and optionally asserts which node it
+# So the gate resolves the OWNING NODE, and optionally asserts which node it
 # must be - pin `node=` whenever the stack's host is known, because a reachable
 # service on somebody else's machine is worse than no service at all: it reads
 # as a verified kill path.

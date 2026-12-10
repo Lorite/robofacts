@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Run the trials a campaign still needs.
 
-Composes the pieces that already exist, in the order the lab incidents taught:
+Composes the pieces that already exist, in the order that real trials require:
 
     pre-flight gate -> launch (local or remote) -> record profile
       -> stop -> trial_metadata.json -> slim bag -> back into the index
 
 Everything experiment-specific is declared, not coded: ``experiments/<name>/
 config/runner.yaml`` says which launch file to bring up, how to execute one
-trial, and how long to settle. The runner turns a Phase 3 plan into commands and
-runs them, so the same code drives every experiment and — importantly — the
-future web UI, which must be a client of this, never a second implementation.
+trial, and how long to settle. The runner turns a campaign plan into commands and
+runs them, so the same code drives every experiment and the web UI, which must be
+a client of this, never a second implementation.
 
 Two properties that are not negotiable
 --------------------------------------
@@ -28,12 +28,12 @@ also how this is verified without hardware.
 ``--scratch`` flies ONE ad-hoc diagnostic flight through the campaign's own
 apparatus (stack, T-0 gate, operator steps, recorder) but records it to
 ``bags_scratch/``, which the coverage index never reads. It exists because the
-alternative is hand-built tmux panes, and 2026-08-12 showed what those cost:
-a drone that silently never armed (no gate), a recorder pre-typed with an
-already-existing bag name, and an operator juggling five panes mid-flight.
+alternative is hand-built terminal panes, which cost a robot that silently never
+started (no gate), a recorder pre-typed with an already-existing bag name, and an
+operator juggling five panes mid-trial.
 
 Every executed attempt, whatever its outcome, appends one JSON line to
-``experiments/<name>/runs/attempts.jsonl`` (the attempt ledger, 2026-10-01):
+``experiments/<name>/runs/attempts.jsonl`` (the attempt ledger):
 a NO-GO leaves no bag and no metadata, so without the ledger a blocked or
 failed attempt would exist only in a run log. The ledger is never read by the
 coverage index or the planner.
@@ -78,7 +78,7 @@ def __getattr__(name):
     return roots.module_root_attribute(name)
 RUNNER_CONFIG_NAME = "runner.yaml"
 
-# ANSI colour for the runner's own narrative (2026-08-11, the operator's ask).
+# ANSI colour for the runner's own narrative, which the operator reads at a glance.
 # Enabled only when stdout is a real terminal, captured HERE because run_trial
 # replaces sys.stdout with the run-log tee (whose isatty answer would be
 # wrong). The tee strips the codes for the log sink, so run logs stay clean.
@@ -118,7 +118,7 @@ class RunnerConfig:
     #: notebooks kept as their own cells (arm-camera mode, robot setup/
     #: stand, EKF priming). Each is {name, command, optional required: false}.
     setup_steps: List[Dict[str, Any]] = field(default_factory=list)
-    #: The robots this experiment uses (runner.yaml ``robots:``, 2026-11-04) and the reset steps
+    #: The robots this experiment uses (runner.yaml ``robots:``) and the reset steps
     #: their robots.yaml entries declare (robot_resets.py), run after ``setup_steps`` and the
     #: pre-launch checks, before the campaign's setup steps and the launch.
     robots: List[Dict[str, Any]] = field(default_factory=list)
@@ -129,15 +129,15 @@ class RunnerConfig:
     #: Post-trial checks against the RECORDED BAG ({bag} placeholder), run once
     #: the recorder has stopped. A non-zero exit marks the trial failed and
     #: aborted. This exists because an action can exit 0 without the trial
-    #: having happened: on 2026-07-29 a latched firmware e-stop meant the drone
-    #: never left the ground, the trajectory script returned 0, and the runner
-    #: reported "flew and recorded". An exit code describes a process; only the
-    #: bag describes the experiment.
+    #: having happened: a latched firmware e-stop keeps a robot still, the
+    #: action script still returns 0, and the runner would report a recorded
+    #: trial. An exit code describes a process. Only the bag describes the
+    #: experiment.
     verify_steps: List[Dict[str, Any]] = field(default_factory=list)
     #: Provenance probed on the host that flew, AFTER the trial, into the
     #: metadata under ``key`` (first line of stdout). Each is {key, command}.
-    #: Added 2026-10-01 for an autopilot SITL demo, whose stack version (the autopilot
-    #: checkout under lib/, the Gazebo release) is a fact about THAT
+    #: For example an autopilot SITL experiment, whose stack version (the autopilot
+    #: checkout, the simulator release) is a fact about THAT
     #: experiment's apparatus, not about this repo's HEAD, which code_version
     #: already records. Never fatal, never a factor: a finished trial outranks
     #: a version string, and a firmware bump must not reopen every campaign cell.
@@ -164,9 +164,8 @@ class RunnerConfig:
     #: that project's topic sets, not the ones of the working directory's project.
     experiments_root: Optional[Path] = None
     source: Optional[Path] = None
-    #: WHERE THE HEAVY BAG IS WRITTEN (2026-08-04). None means the repo's
-    #: experiments/<name>/bags, which is what every trial recorded before that
-    #: date, so leaving it unset changes nothing. "external" resolves through
+    #: WHERE THE HEAVY BAG IS WRITTEN. None means the repo's
+    #: experiments/<name>/bags, the default. "external" resolves through
     #: experiments/common/config/storage.yaml for the host that records, and an
     #: absolute path is used as a root directly. Declared per host under
     #: `hosts:` when it differs by machine, because the SSD is plugged into one
@@ -180,22 +179,22 @@ class RunnerConfig:
     #: --bags-root on the command line, which wins over both of the above.
     bags_root_override: Optional[str] = None
     #: True only for an experiment whose robots are all simulated. Required by
-    #: a `gate` factor (2026-10-01): its shadow and disabled levels let a trial
+    #: a `gate` factor: its shadow and disabled levels let a trial
     #: run past a NO-GO, which is a measurement in simulation and a hazard on
     #: hardware. Lint L12 enforces the pairing statically.
     simulation: bool = False
-    #: Whether runner.yaml SAYS `simulation:` at all (2026-10-06). Every trial
+    #: Whether runner.yaml SAYS `simulation:` at all. Every trial
     #: records its domain, so lint L14 requires the key: a missing one would
     #: make a simulated experiment's trials count as hardware.
     simulation_declared: bool = False
-    #: Optional deadline on the ACTION, seconds (2026-10-02). None (the default)
-    #: changes nothing. When set, an action still running after this long gets
-    #: SIGTERM through the same path as the UI's stop (the flight actions treat
-    #: a signal as "land every drone now"), and the trial is aborted with the
-    #: timeout as its reason. Found by the lab-day sim test: an action blocked on
-    #: a dead swarm server kept the trial, and the recorder, open forever.
+    #: Optional deadline on the ACTION, seconds. None (the default) changes
+    #: nothing. When set, an action still running after this long gets SIGTERM
+    #: through the same path as the UI's stop (a flight action treats a signal
+    #: as "land now"), and the trial is aborted with the timeout as its reason.
+    #: Without it, an action blocked on a dead server keeps the trial, and the
+    #: recorder, open forever.
     action_timeout_s: Optional[float] = None
-    #: The EXPLORE block (2026-10-16, explore.py): which parameters the explore
+    #: The EXPLORE block (explore.py): which parameters the explore
     #: bridge may change from a viewer, and where it listens. Empty means the
     #: defaults, which explore.settings() decides from `simulation`: open in
     #: simulation, refused on hardware until this block is declared.
@@ -242,19 +241,19 @@ class RunnerConfig:
         same container/setup conventions and only states what differs.
 
         ``local: true`` means "the runner is already inside the right dev
-        container", which on the laptop is simply how the framework is used. A
+        container", which on a development machine is simply how the framework is used. A
         rig host's spec can additionally declare ``container_hostname`` (the
         hostname INSIDE its dev container): when the runner finds itself
         running there, the ssh+docker wrapper would be a loop back to the very
-        place it already is, so it runs locally instead. Found live 2026-08-10:
-        the on-rig shadow session ssh'd rig->rig through a VPN name
-        whose daemon was down, and hung — from inside the container there is no
-        ssh key anyway, and from the host the alias resolution is a network
-        dependency a trial should not have.
+        place it already is, so it runs locally instead. Otherwise the runner
+        would ssh from the rig to the rig, for example through a VPN name whose
+        daemon is down, and hang. From inside the container there is no ssh key
+        anyway, and from the host the alias resolution is a network dependency a
+        trial should not have.
 
-        A level the experiment does not declare is refused (2026-11-16). Before, it ran on the
-        runner's own machine without a word, so a trial labeled with the robot computer could
-        run on the laptop. A level declared with no settings and no registry entry still runs
+        A level the experiment does not declare is refused: running it on the runner's own
+        machine without a word would let a trial labeled with the robot computer run on another
+        computer. A level declared with no settings and no registry entry still runs
         locally.
         """
         if host_level is not None and str(host_level) not in self.hosts:
@@ -290,12 +289,12 @@ class RunnerConfig:
 
         A runner inside the rig's container (``container_hostname``) or on a
         ``local: true`` host runs every command directly, so the host's setup
-        files were never sourced: the runner's own environment applied, which
-        held the base setup and the workspace but not an overlay such as an estimator in ~/ov_ws
-        (2026-10-14). The files a host spec NAMES (``ros_setup``, ``ws_setup``,
-        ``env_setup``) are now sourced locally too. Defaults are not: the
+        files would never be sourced: the runner's own environment holds the
+        base setup and the workspace but not an overlay such as a separately
+        built estimator. The files a host spec NAMES (``ros_setup``, ``ws_setup``,
+        ``env_setup``) are therefore sourced locally too. Defaults are not: the
         runner's environment already holds them, and a host spec that names no
-        file keeps its commands exactly as before.
+        file keeps its commands unchanged.
         """
         spec = self.hosts.get(str(host_level)) if host_level is not None else None
         if not spec or self.remote_target(host_level) is not None:
@@ -535,9 +534,9 @@ def _named_commands(raw: Any, field_name: str, path: Path) -> List[Dict[str, Any
     return steps
 
 
-#: What a repeated trial shows when every operator step of the campaign is ``when: first``
-#: (2026-11-04). The runner still waits once: the reset steps and the launch come next,
-#: and the operator may still be standing at the drone that just landed.
+#: What a repeated trial shows when every operator step of the campaign is ``when: first``.
+#: The runner still waits once: the reset steps and the launch come next, and the operator
+#: may still be standing at the robot that just finished.
 REPEAT_READY_STEP = {"text": "Repeat trial: the previous one of this run has ended. Press Enter "
                              "when the area is clear and you are ready. The setup and reset "
                              "steps and the stack launch come next, then the T-0 gate.",
@@ -564,7 +563,7 @@ def setup_steps_for(config: "RunnerConfig", campaign_setup: Optional[List[Dict[s
 def setup_groups(config: "RunnerConfig", campaign_setup: Optional[List[Dict[str, Any]]],
                  repeat: bool, robot_reset: bool = True):
     """(runner.yaml's setup steps, then robot resets + the campaign's), filtered by ``when``.
-    The pre-launch checks run between the two groups (2026-11-04): after the runner's own steps,
+    The pre-launch checks run between the two groups: after the runner's own steps,
     which clear a stale stack off the robot's link, and before the resets, which may take a
     minute (a radio power cycle and an access point coming back), so a low battery stops the
     trial in seconds."""
@@ -604,9 +603,9 @@ def run_metadata_probes(probes: List[Dict[str, Any]], hooks: "ProcessHooks", tar
     writing an empty string: an honest hole is cheaper than a confident blank,
     and the contract marks these fields `required: false` for exactly that.
 
-    ``json: true`` on a probe parses its first line as JSON (2026-10-02).
+    ``json: true`` on a probe parses its first line as JSON.
 
-    ``placeholders`` (2026-10-01) are the trial's factor values plus ``{bag}``
+    ``placeholders`` are the trial's factor values plus ``{bag}``
     and ``{arg_<name>}``, the same set the verify steps get, so a probe can ask
     about THIS trial (which namespace, which fault was realized). Only known
     names are replaced (``campaign_spec.substitute_known``), so a probe with
@@ -629,7 +628,7 @@ def run_metadata_probes(probes: List[Dict[str, Any]], hooks: "ProcessHooks", tar
             print(f"[runner] metadata probe {key!r} rc={rc}, no value - left absent")
             continue
         if probe.get("json"):
-            # Opt-in (2026-10-02, E2's `agents` list): the first line is parsed
+            # Opt-in: the first line is parsed
             # as JSON, so a list or a mapping lands as one. Unparseable output
             # leaves the key absent, as a failed probe does.
             try:
@@ -697,8 +696,8 @@ def record_command(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
     if profile is None:
         profile = default_record_profile(config.experiments_root)
     if profile is None:
-        # The package used to fall back to a flight set of one lab here. A trial without a
-        # declared topic set must not record a guess: it would look finished and hold nothing.
+        # No fallback topic set here: a trial without a declared topic set must not record a
+        # guess, because it would look finished and hold nothing.
         raise RunnerError(
             f"experiment {trial.experiment!r} declares no topics to record: add a factor with "
             f"maps_to kind record_profile, record_topics in runner.yaml, or "
@@ -725,12 +724,11 @@ def action_command(trial: cs.TrialSpec, config: RunnerConfig,
     so adding a factor to the command is a config edit, not a code change.
 
     ``extra`` adds the non-factor placeholders the runner owns, the same way
-    the verify steps get them: ``{bag}`` (the trial's bag directory, so a
-    flight script can write its flight-time record, e.g.
-    ``commanded_waypoints.json``, next to the bag it belongs to) and the
-    resolved ``{arg_<name>}`` launch arguments. Added 2026-08-13 so the
-    commanded reference of a goTo flight is recorded by the flight itself,
-    not only by the swarm server's log.
+    the verify steps get them: ``{bag}`` (the trial's bag directory, so an
+    action script can write its own record, e.g. a JSON file of the commanded
+    waypoints, next to the bag it belongs to) and the resolved
+    ``{arg_<name>}`` launch arguments. So the commanded reference of a motion
+    is recorded by the action itself, not only in a server's log.
     """
     if not config.action:
         return []
@@ -745,11 +743,10 @@ def action_command(trial: cs.TrialSpec, config: RunnerConfig,
 #: ``<id>_0.<suffix>`` inside, and the slim tier appends ``_slim`` - so the id itself
 #: must leave room. 200 is that, with headroom.
 #:
-#: This is not hypothetical tidiness. On 2026-08-19 three new factors
-#: (arm_aim, max_pose_age_s, ext_pos_std_dev) pushed a trial id to 260
-#: bytes and the trial died mid-run with
+#: This is not hypothetical tidiness. A few more factors can push a trial id
+#: past 255 bytes, and the trial then dies mid-run with
 #:   OSError: [Errno 36] File name too long
-#: after the stack was up and the robot had been readied. Every factor added to an
+#: after the stack is up and the robot has been readied. Every factor added to an
 #: experiment lengthens every id that varies it, so the ceiling has to be enforced
 #: here rather than remembered by whoever adds the next axis.
 MAX_TRIAL_ID_BYTES = 200
@@ -777,9 +774,9 @@ def bag_name(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], stamp: str) -> 
     head = f"{stamp}_"
     tail = f"_rep{trial.repetition:02d}_h{digest}"
     budget = MAX_TRIAL_ID_BYTES - len(head.encode()) - len(tail.encode())
-    # Cut on the UTF-8 BYTES, never inside a character (2026-11-25). A cut on characters
-    # left 200 characters of a CJK level, 524 bytes, and the recorder failed with
-    # "File name too long". An ASCII name is cut exactly where it was before.
+    # Cut on the UTF-8 BYTES, never inside a character. A cut on characters can leave
+    # 200 characters of a CJK level, 524 bytes, and the recorder then fails with
+    # "File name too long". For an ASCII name both cuts are the same.
     middle = (full[len(head):full.rindex("_rep")].encode("utf-8")[:max(0, budget)]
               .decode("utf-8", errors="ignore").rstrip("_-"))
     return f"{head}{middle}{tail}"
@@ -791,11 +788,11 @@ def trial_metadata(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
     """Metadata for the bag, with every factor under its declared metadata_key.
 
     Without this the bag would be invisible to the index and uncountable by the
-    expander, and the campaign would keep asking for a trial that already flew.
+    expander, and the campaign would keep asking for a trial that already ran.
 
-    `trial_id` must be the bag directory's own name. It used to be re-derived
-    from the clock at write time, which put a *different* timestamp inside the
-    bag than on it — every trial drifted by the length of the run, and the id
+    `trial_id` must be the bag directory's own name. Re-deriving it from the
+    clock at write time would put a *different* timestamp inside the bag than
+    on it: every trial would drift by the length of the run, and the id
     written into rep01 could equal the directory name of rep02.
     """
     metadata: Dict[str, Any] = {
@@ -816,12 +813,12 @@ def trial_metadata(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
         if factor and factor.metadata_key:
             # An operator-realized factor the campaign does not name was never
             # staged or checked: its default is not written as a realized
-            # condition (2026-10-06). The key stays absent, as on old bags.
+            # condition. The key stays absent.
             if (factor.maps_to.get("kind") == "operator" and trial.named is not None
                     and name not in trial.named):
                 continue
             metadata[factor.metadata_key] = value
-    # The DOMAIN (2026-10-06): simulation or hardware, so one condition can be
+    # The DOMAIN: simulation or hardware, so one condition can be
     # counted per domain across experiments (trial_index --condition-space).
     domain, basis = cs.trial_domain(trial.values, factors, config.simulation)
     metadata["domain"] = domain
@@ -835,20 +832,20 @@ def trial_metadata(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
 
 
 # --------------------------------------------------------------------------- #
-# Spoken operator cues (2026-10-13)
+# Spoken operator cues
 # --------------------------------------------------------------------------- #
 #: What the runner says on its own on a HARDWARE experiment when the campaign
 #: declares no ``voice_announce``. A simulated experiment says nothing unless
 #: its campaign asks: an agent running a sim campaign at night must not talk
-#: through the laptop speaker. ``before_launch`` has no default because only
+#: through a speaker. ``before_launch`` has no default because only
 #: the campaign knows what the operator must do before the stack comes up.
 DEFAULT_VOICE_ANNOUNCE: Dict[str, Optional[str]] = {
     "before_launch": None,
     "record_start": "Recording.",
     "record_end": "Recording stopped.",
     "gate_blocked": "The gate says no go. Nothing was recorded.",
-    # Spoken on a GO (2026-11-04, Alejandro: the operator stands at the drone and only heard
-    # the NO-GO). On hardware the runner then waits for "go" (HARDWARE_GO_WORDS); without that
+    # Spoken on a GO, because an operator who stands at the robot would otherwise hear only
+    # the NO-GO. On hardware the runner then waits for "go" (HARDWARE_GO_WORDS); without that
     # pause (--no-pause, or a simulation's plain Enter) the default is shortened to its first
     # sentence.
     "gate_passed": "The gate passed. Type go when you are ready.",
@@ -865,10 +862,10 @@ def trial_is_hardware(trial: Any, factors: Optional[Dict[str, "cs.Factor"]], con
     unless a factor level names a domain (campaign_spec.trial_domain).
 
     The pose pause, the spoken GO, the voice defaults and the run marker for the stop tools
-    follow it (Alejandro, 2026-11-26). They followed runner.yaml's flag alone, so a factor
-    level with `domain: hardware` in a `simulation: true` experiment was refused without a
-    terminal (hardware_trial_problems uses the domain) and then started on a plain Enter
-    instead of the word go, and its run marker said simulation, which the stop tools ignore.
+    follow it, not runner.yaml's flag alone. Otherwise a factor level with `domain: hardware`
+    in a `simulation: true` experiment would be refused without a terminal
+    (hardware_trial_problems uses the domain) and then start on a plain Enter instead of the
+    word go, and its run marker would say simulation, which the stop tools ignore.
     """
     domain, _basis = cs.trial_domain(getattr(trial, "values", None) or {}, factors or {},
                                      bool(getattr(config, "simulation", False)))
@@ -979,9 +976,9 @@ class ProcessHooks:
 
     def noting_groups(self, experiments_root: Path) -> "ProcessHooks":
         """These hooks, with the process group of every process they start (the stack, the
-        aux launches, the recorder, the action) noted in the run marker (2026-11-25, review
-        B2-3). Each leads its own group and outlives a runner killed with ``kill -9``, so
-        the next run must be able to tell that they still run."""
+        aux launches, the recorder, the action) noted in the run marker. Each leads its own
+        group and outlives a runner killed with ``kill -9``, so the next run must be able to
+        tell that they still run."""
         start, act = self.start_background, self.run_action
 
         def start_background(cmd, target, **kwargs):
@@ -1060,9 +1057,9 @@ class TrialResult:
 
 
 #: Trial phases an operator may toggle per run. All on by default except the
-#: livestream (a viewer bridge costs bandwidth on the lab Wi-Fi). Turning a
-#: phase off changes what the trial MEANS — a record-off trial can never count
-#: as coverage — so the toggles are explicit here, not hidden in the config.
+#: livestream (a viewer bridge costs bandwidth on the rig's Wi-Fi). Turning a
+#: phase off changes what the trial MEANS (a record-off trial can never count
+#: as coverage), so the toggles are explicit here, not hidden in the config.
 DEFAULT_STEPS = {"setup": True, "launch": True, "record": True,
                  "action": True, "livestream": False}
 
@@ -1070,15 +1067,15 @@ DEFAULT_STEPS = {"setup": True, "launch": True, "record": True,
 def tally(statuses: Iterable[str], unverified: int = 0) -> Dict[str, Any]:
     """The closing count every surface shows, computed in ONE place.
 
-    Leads with the successes on purpose (the operator, 2026-08-12: "1 blocked,
-    0 failed" after two clean flights read as "it crashed" at the rig). The CLI
+    Leads with the successes on purpose: "1 blocked, 0 failed" after two clean
+    trials reads as "it crashed" at the rig. The CLI
     prints ``line`` and exits on ``bad``, and the web UI shows the same
     ``line`` on its run page, so the two can never disagree about how a batch
     went.
 
     ``unverified`` is how many of the trials that ran recorded metadata with contract
     problems (:func:`contract_problems`). Such a trial is recorded but never counts, and the
-    next run records it again, so it is counted apart and not called OK (2026-11-25). It
+    next run records it again, so it is counted apart and not called OK. It
     does not make the batch ``bad``: the exit code stays what it was.
     """
     statuses = list(statuses)
@@ -1112,9 +1109,9 @@ def contract_problems(result: "TrialResult") -> List[str]:
 
 
 def speak_gate_reasons(result: Any, limit: int = 3) -> List[str]:
-    """Speak up to ``limit`` failed checks of a NO-GO in plain sentences (2026-11-04): the
-    operator in the flight volume cannot read the screen, and "The gate says no go" alone
-    sent them to the laptop for every block. Silent when the voice is off."""
+    """Speak up to ``limit`` failed checks of a NO-GO in plain sentences: the operator at
+    the robot cannot read the screen, and "The gate says no go" alone would send them to the
+    screen for every block. Silent when the voice is off."""
     from . import gate_speech
     items = list(getattr(result, "failed_items", None) or [])
     lines = gate_speech.sentences(items, limit=limit)
@@ -1126,8 +1123,7 @@ def speak_gate_reasons(result: Any, limit: int = 3) -> List[str]:
 class _KeepUnknown(dict):
     # A step may name a factor ("SET THE LIGHTS TO `{lighting}`") so the
     # operator reads the trial's own level; a brace that is not a factor
-    # stays as written instead of raising (2026-10-07, lab day: the
-    # placeholder was printed literally).
+    # stays as written instead of raising.
     def __missing__(self, key):
         return "{" + key + "}"
 
@@ -1175,10 +1171,9 @@ def confirm_operator_steps_tty(trial: cs.TrialSpec,
                                operator_steps: List[Dict[str, Any]]) -> bool:
     """The CLI's confirmation surface: print the steps, wait for Enter.
 
-    Waits only at a real terminal. A non-tty caller passes through, which keeps
-    headless and CI behaviour what it was before 8f1213cc6e, but since 2026-11-26
-    the steps are printed first, with a line that says nobody waited for them:
-    before, they passed without a word. A hardware run reaches this without a
+    Waits only at a real terminal. A non-tty caller (a headless run, CI) passes
+    through, but the steps are printed first, with a line that says nobody
+    waited for them. A hardware run reaches this without a
     terminal only with --no-pause (hardware_trial_problems).
     Callers with their OWN confirmation surface (the web UI) do not use this:
     they hand ``run_trial``/``run_plan`` a ``confirm_steps`` callable instead,
@@ -1207,8 +1202,8 @@ def confirm_operator_steps_tty(trial: cs.TrialSpec,
 
 def stamp_code_version(metadata: Dict[str, Any], target) -> None:
     """Record which code ran the trial in ``metadata["code_version"]`` and print it. An
-    unknown version is printed as a WARNING (2026-10-15): the adoption test found a
-    ``commit: null`` only when it read the bag, because the line looked like any other."""
+    unknown version is printed as a WARNING: a ``commit: null`` printed like any other line
+    is noticed only when someone reads the bag."""
     try:
         from . import code_version as cv
         metadata["code_version"] = cv.cached(target)
@@ -1303,27 +1298,25 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     #: The backend's word for one recording in what the runner prints.
     noun = config.backend().recorder.noun
 
-    # SCRATCH FLIGHT (2026-08-12): scratch_label is not None means this is an
-    # ad-hoc diagnostic flight, not a campaign trial. Recording is NOT optional
-    # for one: a scratch flight exists to answer a question, and an unrecorded
+    # SCRATCH TRIAL: scratch_label is not None means this is an
+    # ad-hoc diagnostic trial, not a campaign trial. Recording is NOT optional
+    # for one: a scratch trial exists to answer a question, and an unrecorded
     # answer is an anecdote. The bag goes to bags_scratch/ (the caller's
     # bags_dir), which the coverage index never reads, so forcing the recorder
     # on can never pollute a campaign.
     if scratch_label is not None:
         steps = {**steps, "record": True}
 
-    # OPERATOR STEPS, shown and WAITED ON before anything runs (2026-08-12,
-    # the operator): the CLI runner never displayed the campaign's operator_steps
-    # at all — the web UI shows them, the CLI silently assumed them done — so
-    # the T-0 gate raced the operator's physical prep (the motion-capture body switch
-    # for the patched arm lost that race today and blocked a healthy trial).
+    # OPERATOR STEPS, shown and WAITED ON before anything runs: otherwise the
+    # T-0 gate races the operator's physical preparation (a motion-capture body
+    # that is switched too late blocks a healthy trial).
     # The confirmation SURFACE is a seam: the default is the CLI's tty prompt
     # (which passes straight through when stdin is not a tty), and the web UI
-    # supplies a callable that waits on a browser button instead — without the
+    # supplies a callable that waits on a browser button instead. Without the
     # seam, a UI-triggered run would block on input() at a terminal nobody is
     # watching. Dry runs skip. A False from the surface means the steps were
     # NOT confirmed (the operator aborted), so nothing launches.
-    # FIRST OR REPEAT (2026-11-04): a step's `when` picks the steps of this trial. A
+    # FIRST OR REPEAT: a step's `when` picks the steps of this trial. A
     # repeat is a trial after another one of the same runner invocation that was not
     # blocked (run_plan decides), so a blocked trial falls back to the full procedure.
     operator_steps = operator_steps_for(operator_steps, repeat)
@@ -1349,9 +1342,9 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         print("[runner] reusing the running stack (continuous session)")
 
     stamp = clock()
-    # WHERE THE BAG IS WRITTEN. Unset (the default) means the repo's bags/, byte
-    # for byte what every trial did before 2026-08-04. Set, it points at
-    # external storage so a replay-grade flight does not have to fit on the
+    # WHERE THE BAG IS WRITTEN. Unset (the default) means the repo's bags/.
+    # Set, it points at external storage so a replay-grade recording does not
+    # have to fit on the
     # rig's internal disk. Resolved per trial because the host is a factor, and
     # the disk is plugged into one machine.
     host_level = trial.host(factors)
@@ -1378,11 +1371,10 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                                                 bags_dir.parent / "runs" / f"{name}.log"))
 
     # The name is generated NOW, at run time, and de-collided against what is already on
-    # disk. 2026-08-12: a hand-built recorder pane pre-typed with a bag name from earlier in
-    # the session captured 53 s of a landed drone instead of the flight. A name nobody typed
-    # cannot be stale. Campaign trials are de-collided too since 2026-11-25 (review B2-2):
-    # two attempts of one cell in the same second shared one directory, and the second
-    # overwrote the first one's metadata and run log.
+    # disk: a recorder pre-typed with a bag name from earlier in the session records the
+    # wrong part of the session. A name nobody typed cannot be stale. Campaign trials are
+    # de-collided too: two attempts of one cell in the same second would share one
+    # directory, and the second would overwrite the first one's metadata and run log.
     if scratch_label is None:
         base = bag_name(trial, factors, stamp)
     else:
@@ -1409,9 +1401,9 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     arg_ph = {f"arg_{k}": v for k, v in trial.launch_args(factors).items()}
     launch_cmd = launch_command(trial, factors, config) if steps["launch"] else None
     record_cmd = record_command(trial, factors, config, bag_dir) if steps["record"] else None
-    # The action gets {bag} (and {arg_*}) like the verify steps do, so a flight
+    # The action gets {bag} (and {arg_*}) like the verify steps do, so an action
     # script can be told where its trial's outputs live and leave its own
-    # record of the commanded reference beside the bag (2026-08-13).
+    # record of the commanded reference beside the bag.
     action_cmd = (action_command(trial, config,
                                  extra={**recording_placeholders(bag_dir, trial.values), **arg_ph})
                   if steps["action"] else None)
@@ -1435,15 +1427,14 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                        if steps["setup"] else ([], []))
     setup_before_cmds, setup_after_cmds = _setup(_before), _setup(_after)
     setup_cmds = setup_before_cmds + setup_after_cmds
-    # The pre-launch checks (2026-11-04): checklist entries with "stage": "pre_launch", run
+    # The pre-launch checks: checklist entries with "stage": "pre_launch", run
     # between the two setup groups, before the stack, so a low battery stops the trial in seconds.
     pre_launch_names = (gate.stage_checks("pre_launch")
                         if gate is not None and hasattr(gate, "stage_checks") else [])
-    # Aux launches get {bag} too (2026-08-18), for the same reason the action
-    # does: a side process that records something ABOUT the trial has to be able
-    # to put it beside the trial. Added for sample_process_resources.py, whose
-    # whole value is that its output is filed with the bag it describes rather
-    # than in some scratch path nobody correlates later.
+    # Aux launches get {bag} too, for the same reason the action does: a side
+    # process that records something ABOUT the trial (a resource sampler, for
+    # example) has to be able to put it beside the trial, filed with the bag it
+    # describes rather than in some scratch path nobody correlates later.
     aux_cmds = ([(a["name"], templated_command(a["command"], trial, f"aux launch {a['name']}",
                                                **{**recording_placeholders(bag_dir, trial.values),
                                                   **arg_ph}))
@@ -1459,7 +1450,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         print(f"[runner] steps DISABLED for this trial: {', '.join(skipped)}")
 
     gate_result = None
-    # A GATE FACTOR (2026-10-01): the trial itself says whether the gate binds,
+    # A GATE FACTOR: the trial itself says whether the gate binds,
     # shadows or is disabled. Refused before anything runs unless the
     # experiment is declared simulated, and refused when the gate in hand
     # cannot change mode (the web UI's shell gate): running a `gate=off` trial
@@ -1479,7 +1470,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         if refusal:
             print(_c("31;1", f"[runner] REFUSED - {refusal}"))
             return TrialResult(trial, None, "blocked", refusal, commands)
-    # FACTOR CHECKS (2026-10-06): a level the rig cannot be told (the room's
+    # FACTOR CHECKS: a level the rig cannot be told (the room's
     # lighting, set by the operator) is confirmed by a measurement in the T-0
     # gate, with the level's own arguments. A trial that declares such a level
     # is refused when the gate in hand cannot add the check: recording it
@@ -1518,7 +1509,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         if refusal:
             print(_c("31;1", f"[runner] REFUSED - {refusal}"))
             return TrialResult(trial, None, "blocked", refusal, commands)
-    # SPOKEN CUES (2026-10-13): what the laptop will say during this trial.
+    # SPOKEN CUES: what the voice daemon will say during this trial.
     # Sending is one non-blocking UDP datagram per line, so a voice daemon that
     # is down costs nothing and changes nothing about the trial.
     hardware = trial_is_hardware(trial, factors, config)
@@ -1604,9 +1595,9 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         print_live_steps(trial, live_steps)
         announce("before_launch")
         # Setup steps run before the stack: they are the preconditions, so failing
-        # one must abort the trial rather than record a flight whose rig was never
-        # actually configured. Two groups since 2026-11-04, with the pre-launch
-        # checks between them (setup_groups says why).
+        # one must abort the trial rather than record a trial whose rig was never
+        # actually configured. Two groups, with the pre-launch checks between
+        # them (setup_groups says why).
         def _gate_for(stage):
             g = gate.with_stage(stage) if hasattr(gate, "with_stage") else gate
             if hasattr(g, "with_target"):
@@ -1684,24 +1675,23 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                 quiet_sink=log_file if quiet_children else None)
             mark(f"aux:{name}")
             trace_step(f"aux:{name}", "aux", ok=True, note="started in the background")
-        # T-0 GATE, here and not earlier: most of what it checks — camera
+        # T-0 GATE, here and not earlier: most of what it checks (camera
         # frames, mocap continuity, EKF convergence, battery, e-stop
-        # reachability — only exists once the stack is UP. Running it before
-        # the launch (as this did until 2026-07-29) meant the first trial of
-        # every session was gated against a rig that was not running yet, so
-        # it either blocked on a healthy setup or, worse, passed against the
-        # STALE rig that the setup steps (scripts/kill_ros.sh) were about to
-        # tear down.
+        # reachability) only exists once the stack is UP. Running it before
+        # the launch would gate the first trial of every session against a rig
+        # that is not running yet, so it would either block on a healthy setup
+        # or, worse, pass against the STALE rig that the setup steps (a clean
+        # slate such as the kill_ros.sh tool) are about to tear down.
         #
         # Before the recorder and before the action: a no-go must not produce
         # a bag, and nothing has flown yet. Teardown is in the finally below.
         if gate is not None:
-            # Without its pre-launch entries when they ran before the stack (2026-11-04).
+            # Without its pre-launch entries when they ran before the stack.
             trial_gate = (gate.with_stage("t0") if pre_launch_names and hasattr(gate, "with_stage")
                           else gate)
-            # The gate runs where the trial runs (2026-10-14): a laptop-driven
-            # trial on the Orin used to check the LAPTOP's processes, disk,
-            # network and stop latch. A gate that cannot move (a test double,
+            # The gate runs where the trial runs: otherwise a trial started from
+            # the operator's computer on the robot computer would check the
+            # OPERATOR's processes, disk, network and stop latch. A gate that cannot move (a test double,
             # the UI's shell gate) keeps running here.
             if hasattr(trial_gate, "with_target"):
                 trial_gate = trial_gate.with_target(target, local_env, config.project_root)
@@ -1716,9 +1706,9 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
             try:
                 # The trial's factor values go with it: a gate that cannot see what
                 # kind of trial this is has to be either too strict or too lax.
-                # The resolved launch arguments go too, as arg_<name> (2026-10-02,
-                # E2): a fleet check needs the namespace layout the launch was
-                # told (arg_symmetric_ns), which the semantic level cannot give.
+                # The resolved launch arguments go too, as arg_<name>: a fleet check,
+                # for example, needs the namespace layout the launch was told, which
+                # the semantic level cannot give.
                 try:
                     gate_result = trial_gate.check(bag_dir.name, {**trial.values, **arg_ph})
                 except TypeError:
@@ -1774,15 +1764,15 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                 "measurement": parsed}
             print(f"[calibrate] {entry['factor']}={entry['level']} -> {json.dumps(parsed)}")
 
-        # OPERATOR PAUSE (2026-08-11): the runner used to roll straight from a
-        # gate PASS into recording, so every operator act (stand the robot, set the
-        # gripper) had to race the dwell — the operator missed the window twice.
+        # OPERATOR PAUSE: without it the runner would roll straight from a gate
+        # PASS into recording, and every operator act (stand the robot, set the
+        # gripper) would race the dwell.
         # Same seam as the operator steps above: the default is the tty Enter
         # wait, and a caller with its own surface (the web UI) passes
         # ``confirm_pose`` instead. Without the seam a UI-triggered run on a
-        # server started from a terminal parked HERE, mid-trial, stack up, on
-        # an input() nobody could see. A False (the operator aborted while
-        # posing) stops the trial before anything is recorded or flown; the
+        # server started from a terminal would park HERE, mid-trial, stack up,
+        # on an input() nobody can see. A False (the operator aborted while
+        # posing) stops the trial before anything is recorded or run. The
         # finally below tears the stack down.
         if pause_before_action and not dry_run:
             nd = ", ".join(f"{k}={v}" for k, v in sorted(trial.values.items())
@@ -1793,13 +1783,13 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                                        "not confirmed at the pose pause — "
                                        "nothing was recorded or flown", commands)
             elif sys.stdin.isatty():
-                # A bare Enter is not enough on hardware (2026-10-29): the cockpit pane is
-                # shared between the operator's terminal and an agent driving it over tmux, so
-                # an Enter can come from either, and a flight must not start on an accidental
-                # one. On hardware the word ``go`` (or the older ``fly``, HARDWARE_GO_WORDS)
-                # starts the trial, ``no`` aborts it, anything else asks again (three tries,
-                # then it aborts). Simulation keeps the plain Enter.
-                # The trial's domain decides, not runner.yaml alone (trial_is_hardware).
+                # A bare Enter is not enough on hardware: a terminal pane may be shared between
+                # the operator and an agent driving it over tmux, so an Enter can come from
+                # either, and a hardware trial must not start on an accidental one. On hardware
+                # the word ``go`` (or the older ``fly``, HARDWARE_GO_WORDS) starts the trial,
+                # ``no`` aborts it, anything else asks again (three tries, then it aborts).
+                # Simulation keeps the plain Enter. The trial's domain decides, not runner.yaml
+                # alone (trial_is_hardware).
                 if not hardware:
                     print(_c("33;1", f"[runner] T-0 gate done — POSE THE RIG NOW "
                                      f"({nd}). Recording starts on Enter."))
@@ -1825,17 +1815,17 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                                            "not confirmed at the pose pause (no 'go' typed) — "
                                            "nothing was recorded or flown", commands)
             else:
-                # No terminal and no other surface (2026-11-26): the pause is skipped, and the
+                # No terminal and no other surface: the pause is skipped, and the
                 # run log says so. `trials run` refuses this for a hardware trial unless
                 # --no-pause was given (hardware_trial_problems).
                 print(_c("33;1", f"[runner] T-0 gate done ({nd}). stdin is not a terminal: "
                                  f"the pose pause is skipped, nobody confirmed the pose."))
 
-        # A STOP THAT FOUND NOTHING TO END (third review of 2026-11-25): the web interface's
-        # stop arrived during the settle time, the gate or the pose pause, when no action and
-        # no manual window ran. It was lost: the recorder started, the action flew, and the
-        # trial was written as complete. Nothing is recorded or flown now, and the finally
-        # below tears the stack down.
+        # A STOP THAT FOUND NOTHING TO END: the web interface's stop arrived during the
+        # settle time, the gate or the pose pause, when no action and no manual window ran.
+        # Without this check it would be lost: the recorder would start, the action would
+        # run, and the trial would be written as complete. Nothing is recorded or run now,
+        # and the finally below tears the stack down.
         window = not steps["action"] and (steps["launch"] or steps["record"])
         if (record_cmd or action_cmd or window) and take_pending_stop():
             stage = ("the recorder" if record_cmd else "the action" if action_cmd
@@ -1979,9 +1969,9 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                 print(f"[runner] run log: {log_path}")
                 log_file.close()
                 # The verify steps, the probes and the metadata follow, and their
-                # output belongs in the same run log (2026-10-02: E2's per-agent
-                # AGENT lines were only on the console). Reopened for appending;
-                # the public run_trial() restores stdout on every return path.
+                # output belongs in the same run log, not only on the console.
+                # Reopened for appending. The public run_trial() restores stdout
+                # on every return path.
                 try:
                     post_log = log_path.open("a", encoding="utf-8")
                     _ctx["post_log"] = (_saved_stdout, post_log)
@@ -2070,9 +2060,9 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                    output=getattr(completed, "stdout", "") or "")
         if rc != 0:
             tail = (getattr(completed, "stdout", "") or "").strip().splitlines()
-            # "does not count", not "did not happen" (2026-11-04): a verify step runs on a
-            # recorded bag after an action that returned 0, so the robot usually DID fly (the
-            # Flow-only square of that day landed 0.67 m off and was stamped "did not happen").
+            # "does not count", not "did not happen": a verify step runs on a recorded bag
+            # after an action that returned 0, so the robot usually DID move, only not as
+            # the experiment required.
             # The words "verify step" stay first: trial_decisions.abort_is_verify_only reads them.
             reason = (f"verify step {step['name']!r} failed (rc={rc}) — the trial ran and was "
                       f"recorded, but it does not count")
@@ -2099,20 +2089,20 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     # from whoever was standing at the rig. Bookkeeping, not a coverage axis
     # (trial_index.NON_FACTOR_FIELDS lists it).
     metadata["bag_storage"] = f"external:{record_dir}" if external_record else "repo"
-    # The steps an operator turned off for this trial (the web interface's steps form). Before
-    # 2026-11-25 a trial whose action never ran was written like a full one. Recorded here, not
+    # The steps an operator turned off for this trial (the web interface's steps form), so a
+    # trial whose action never ran is not written like a full one. Recorded here, not
     # judged: whether such a trial counts is a separate decision. A list, so the index never
     # takes it for a factor. Written only when a step was off, so other records are unchanged.
     if skipped:
         metadata["steps_disabled"] = list(skipped)
-    # WHICH CODE FLEW IT. Probed on `target` — the rig's own checkout, which is
-    # routinely behind the laptop's — and cached per host, so a 40-trial
+    # WHICH CODE RAN IT. Probed on `target` (the rig's own checkout, which is
+    # often behind the operator's) and cached per host, so a 40-trial
     # campaign pays one ssh round-trip rather than 40. Never fatal: the trial
-    # has already flown, and losing it to a git query would be absurd.
+    # has already run, and losing it to a git query would be absurd.
     stamp_code_version(metadata, target)
-    # Experiment-declared provenance (the autopilot checkout, the Gazebo release):
+    # Experiment-declared provenance (an autopilot checkout, a simulator release):
     # facts about the apparatus that code_version's repo HEAD cannot carry.
-    # A checked factor's realized value, measured from the bag (2026-10-06):
+    # A checked factor's realized value, measured from the bag:
     # the gate measured the condition before recording, this measures what the
     # recording actually saw, so declared and realized can be compared later.
     all_probes = list(config.metadata_probes) + cs.factor_realized_probes(trial.values, factors,
@@ -2169,7 +2159,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     if gate_result is not None:
         metadata["preflight"] = gate_result.as_metadata()
         if pre_launch_meta is not None:
-            # The pre-launch checks of 2026-11-04, inside the same block (no new contract field).
+            # The pre-launch checks, inside the same block (no new contract field).
             metadata["preflight"]["pre_launch"] = pre_launch_meta
     if calibration_results:
         metadata["factor_calibration"] = calibration_results
@@ -2178,16 +2168,16 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     try:
         from .trial_metadata_schema import annotate
         # Against the contract of the root this config came from, not the working
-        # directory's project (found 2026-11-09: a test root was checked against the
+        # directory's project (otherwise a test root would be checked against the
         # example project's contract).
         annotate(metadata, config.experiment, experiments_root=config.experiments_root)
     except Exception as exc:  # noqa: BLE001 - never lose a finished trial
         print(f"[runner] metadata validation unavailable ({exc}) - continuing")
 
-    # Next to the bag — which for a remote trial means on the rig, not here. Whole or not at
-    # all, and a write that fails (a full disk) fails the trial ON RECORD (2026-11-25, review
-    # B2-5): it used to end the campaign with a traceback, leave a 0-byte file and no ledger
-    # line. The ledger line follows the metadata, and says whether it was written.
+    # Next to the bag, which for a remote trial means on the rig, not here. Whole or not at
+    # all, and a write that fails (a full disk) fails the trial ON RECORD instead of ending the
+    # campaign with a traceback, a 0-byte file and no ledger line. The ledger line follows the
+    # metadata, and says whether it was written.
     try:
         write_trial_file(target, bag_dir / "trial_metadata.json",
                          json.dumps(metadata, indent=2))
@@ -2222,7 +2212,7 @@ from .remote_exec_utils import (clear_pending_stop, deferred_interrupt,  # noqa:
 #: The attempt ledger's file name, under experiments/<name>/runs/.
 ATTEMPT_LEDGER_NAME = "attempts.jsonl"
 
-#: Output lines a failing step keeps in the step trace (2026-10-20).
+#: Output lines a failing step keeps in the step trace.
 TRACE_TAIL_LINES = 12
 
 
@@ -2347,12 +2337,12 @@ def run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runner
               **kwargs: Any) -> TrialResult:
     """One trial, end to end (see ``_run_trial`` for the order), plus its ledger line.
 
-    The ledger line (2026-10-01) is written for every EXECUTED attempt,
+    The ledger line is written for every EXECUTED attempt,
     blocked, failed or ran, to ``<experiment>/runs/attempts.jsonl``: label,
     factor values, status, aborted and its reason, the gate's verdict and mode,
     and the stage timings. A dry run writes nothing. Writing it is never fatal.
 
-    An executed attempt holds the run marker (run_marker.py, 2026-10-22) until
+    An executed attempt holds the run marker (run_marker.py) until
     its ledger line is written, so an uploader waits for the complete trial.
     """
     if kwargs.get("dry_run", True):
@@ -2382,11 +2372,11 @@ def hold_run_marker(experiments_root: Path, **info: Any) -> contextlib.ExitStack
     """The run marker of an executed run (run_marker.running), for a ``with`` block.
 
     Taking it refuses the run when another live run of this project holds the marker
-    (2026-11-25, review B2-2: two runners started 1.5 s apart recorded every cell twice,
-    each recording holding the other runner's lines). Here and not in main(), so a run
+    (otherwise two runners started 1.5 s apart record every cell twice, each recording
+    holding the other runner's lines). Here and not in main(), so a run
     started from the web interface, which calls run_plan, is refused too. The refusal is a
     RunnerError, printed first so the run log says it. So is a killed run of this machine
-    whose process groups still run (review B2-3), and the trial of a killed run whose groups
+    whose process groups still run, and the trial of a killed run whose groups
     have ended is put on record first (recover_killed_trial).
     """
     stack = contextlib.ExitStack()
@@ -2401,7 +2391,7 @@ def hold_run_marker(experiments_root: Path, **info: Any) -> contextlib.ExitStack
     return stack
 
 
-#: The abort reason of a trial whose runner was killed hard during the trial (2026-11-25).
+#: The abort reason of a trial whose runner was killed hard during the trial.
 KILLED_REASON = "the runner was killed during the trial, no teardown ran"
 #: ... and after the recorder and the stack had stopped.
 KILLED_AFTER_TEARDOWN_REASON = ("the runner was killed after the recorder and the stack had "
@@ -2433,7 +2423,7 @@ def _note_trial_in_marker(root: Path, trial: cs.TrialSpec, factors: Dict[str, cs
 
 
 def recover_killed_trial(record: Dict[str, Any]) -> Optional[Path]:
-    """Put the trial of a runner killed hard on record (2026-11-25, review B2-3).
+    """Put the trial of a runner killed hard on record.
 
     ``record`` is the run marker that runner left (run_marker calls this when its process
     is gone and none of its process groups runs any more). A recording with data and no
@@ -2459,7 +2449,7 @@ def recover_killed_trial(record: Dict[str, Any]) -> Optional[Path]:
         meta_path = bag_dir / "trial_metadata.json"
         written = None
         if pending.get("remote"):
-            # Third review of 2026-11-25: the groups checked here were only the ssh clients.
+            # The groups checked here are only the ssh clients.
             print(f"[runner] the killed trial {bag_dir.name} recorded on {pending['remote']}: "
                   f"its recording is not checked from here, and its recorder and stack may "
                   f"still run there: clean up there before the next trial (the warning above "
@@ -2522,10 +2512,10 @@ def _ledger_names(ledger: Path, label: str) -> bool:
 
 
 def _print_stop_targets(experiments_root: Path) -> None:
-    """Print where a stop typed on this machine goes now (2026-11-16). Never fatal.
+    """Print where a stop typed on this machine goes now. Never fatal.
 
     Only for a hardware trial: the resolver ignores a simulation's marker, so the line would
-    only repeat robots.yaml. The operator reads it in the run log before the flight.
+    only repeat robots.yaml. The operator reads it in the run log before the trial.
     """
     from . import host_registry
     try:
@@ -2552,11 +2542,11 @@ def _run_trial_logged(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config
     try:
         result = _run_trial(trial, factors, config, bags_dir, _ctx=ctx, **kwargs)
     except KeyboardInterrupt as interrupt:
-        # INTERRUPTED (2026-10-06, the first lighting_sim campaign): a SIGINT
-        # mid-trial tore the stack down (the finally inside _run_trial) and
-        # then left a recorded bag with no trial_metadata.json and no ledger
-        # line, invisible to the index rather than excluded with a reason. The
-        # trial is now finalized as ABORTED before the interrupt propagates.
+        # INTERRUPTED: a SIGINT mid-trial tears the stack down (the finally
+        # inside _run_trial), and without this it would leave a recorded bag
+        # with no trial_metadata.json and no ledger line, invisible to the index
+        # rather than excluded with a reason. The trial is finalized as ABORTED
+        # before the interrupt propagates.
         if ledger and not kwargs.get("dry_run", True):
             # A second interrupt must not cut the writing of the aborted metadata.
             with interrupts_held("the interrupted trial is written as aborted"):
@@ -2567,10 +2557,10 @@ def _run_trial_logged(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config
         raise
     except Exception as error:
         # An error that escapes the trial after the recording started (a verify step whose
-        # command cannot be rendered, a full disk) lost the trial until the second review of
-        # 2026-11-25: a recording without trial_metadata.json and no ledger line, although
-        # this function promises a line for every executed attempt. It is written as aborted,
-        # with the error as the reason, before the error goes on.
+        # command cannot be rendered, a full disk) would otherwise lose the trial: a recording
+        # without trial_metadata.json and no ledger line, although this function promises a
+        # line for every executed attempt. It is written as aborted, with the error as the
+        # reason, before the error goes on.
         if ledger and not kwargs.get("dry_run", True):
             marks = {k: v for k, v in (ctx.get("marks") or {}).items()
                      if not k.startswith("teardown")}
@@ -2592,8 +2582,7 @@ def _run_trial_logged(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config
                 post_log.close()
             except OSError:
                 pass
-    # A dry run writes nothing, including a dry run REFUSED before its preview
-    # (a calibration campaign without --scratch logged one on 2026-10-06).
+    # A dry run writes nothing, including a dry run REFUSED before its preview.
     if result.status == "dry-run" or not ledger or kwargs.get("dry_run", True):
         return result
     record = attempt_record(trial, factors, config, result, ctx, started=started,
@@ -2615,11 +2604,10 @@ def _note_gate_refusal(bag_dir: Path, gate: Optional[Dict[str, Any]], detail: st
     """Explain a bag directory that a NO-GO left behind (never fatal).
 
     Aux launches start BEFORE the gate (the gate checks what they bring up),
-    and some write sidecars into the trial's directory (sample_process_resources
-    writes process_resources.csv), so a blocked attempt can leave a directory
-    with sidecars and no recording. Found 2026-10-06 on the lighting mismatch:
-    the directory looked like a trial the gate had let through. This file says
-    what it is. No recording, no trial_metadata.json: the index never reads it.
+    and some write sidecars into the trial's directory (a resource sampler's
+    CSV, for example), so a blocked attempt can leave a directory with sidecars
+    and no recording, which looks like a trial the gate had let through. This
+    file says what it is. No recording, no trial_metadata.json: the index never reads it.
     """
     try:
         if not bag_dir.is_dir():
@@ -2675,8 +2663,7 @@ def _finalize_interrupted(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
     try:
         bag_dir = ctx.get("bag_dir") or (bags_dir / ctx["label"] if ctx.get("label") else None)
         # The stage the trial had reached: the teardown's own marks come after the interrupt
-        # and do not say where it happened (every reason named 'teardown_done' before
-        # 2026-11-25).
+        # and do not say where it happened (every reason would name 'teardown_done').
         marks = {k: v for k, v in (ctx.get("marks") or {}).items() if not k.startswith("teardown")}
         last = max(marks, key=marks.get) if marks else "before any stage"
         by = {"SIGINT": "interrupted by the operator (SIGINT)",
@@ -2699,7 +2686,7 @@ def _finalize_interrupted(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
             if recovered:
                 metadata["_recovered"] = recovered
             path = Path(bag_dir) / "trial_metadata.json"
-            # Whole or not at all (review B2-5): a half-written file would hide the trial.
+            # Whole or not at all: a half-written file would hide the trial.
             from .remote_exec_utils import write_trial_file
             write_trial_file(None, path, json.dumps(metadata, indent=2) + "\n")
             written = path
@@ -2756,13 +2743,13 @@ def attempt_record(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
                                            "factor_checks")}
                  if isinstance(gate, dict) else None),
         "timings_s": dict(ctx.get("marks") or {}),
-        # Which operator and setup steps this attempt got (2026-11-04): first or repeat.
+        # Which operator and setup steps this attempt got: first or repeat.
         "step_set": ctx.get("step_set"),
-        # What ran, how long, how it ended, and a failing step's output tail
-        # (2026-10-20). The failure report is written from this.
+        # What ran, how long, how it ended, and a failing step's output tail.
+        # The failure report is written from this.
         "trace": list(ctx.get("trace") or []),
         "action_window": window,
-        # What the laptop was asked to say, and when (2026-10-13). "sent" means
+        # What the voice daemon was asked to say, and when. "sent" means
         # a datagram left the runner, not that anyone heard it.
         "voice": ctx.get("voice"),
     }
@@ -2794,11 +2781,11 @@ def _stdin_is_tty() -> bool:
         return False
 
 
-#: Why a hardware trial without a gate is refused (2026-11-26).
+#: Why a hardware trial without a gate is refused.
 NO_GATE_ON_HARDWARE = ("a hardware trial runs only after a T-0 gate, and this run has none (no "
                        "gate checklist, or the gate was skipped): add the experiment's "
                        "config/preflight_checklist.json, or run the trial in simulation")
-#: Why a hardware trial whose pose pause nobody can answer is refused (2026-11-26).
+#: Why a hardware trial whose pose pause nobody can answer is refused.
 NO_TERMINAL_ON_HARDWARE = ("a hardware trial waits at the pose pause until the operator types "
                            "go, and stdin is not a terminal, so nobody could type it: run it "
                            "in a terminal, or pass --no-pause to run without the pose pause "
@@ -2810,14 +2797,13 @@ def hardware_trial_problems(domain: str, *, gated: bool, pause_before_action: bo
                             stdin_is_tty: Optional[bool] = None) -> List[str]:
     """Why an EXECUTED trial of ``domain`` may not start, before anything of it runs.
 
-    Two of Alejandro's decisions in the review before 0.1.1 (2026-11-26). A hardware trial
-    with no T-0 gate (no checklist, or the web interface's "skip the gate") ran with a
-    warning only, while the paper says that the gate runs before every trial. And a hardware
-    run whose stdin is not a terminal skipped the pose pause ("type go") and the operator
-    steps without a word, so the robot flew while nobody had confirmed anything. A
-    simulation keeps both: its ungated run prints the UNGATED warning, and a headless
-    simulation needs no operator. ``has_pose_surface`` is true when the caller confirms
-    the pose itself (the web interface waits in the browser).
+    Two rules. A hardware trial with no T-0 gate (no checklist, or the web interface's "skip the
+    gate") would otherwise run with a warning only, while the framework promises a gate before
+    every trial. And a hardware run whose stdin is not a terminal would skip the pose pause
+    ("type go") and the operator steps without a word, so the robot would move while nobody had
+    confirmed anything. A simulation keeps both: its ungated run prints the UNGATED warning, and
+    a headless simulation needs no operator. ``has_pose_surface`` is true when the caller
+    confirms the pose itself (the web interface waits in the browser).
 
     The two places where an operator starts executed trials refuse with it before anything
     runs: ``trials run`` (a campaign and ``--scratch``) and the web interface's EXECUTE.
@@ -2860,16 +2846,16 @@ def plan_command_problems(plan: cp.Plan, config: RunnerConfig, bags_dir: Path, *
     """Why a command of a planned attempt cannot be rendered, once per distinct problem.
 
     A verify step is rendered only after its trial recorded, because it gets the recording's
-    directory. A placeholder typo in one (``{rates}`` for ``{rate}``) therefore passed
-    ``trials validate`` and the dry run, and then stopped every executed trial after the
-    stack had run and the recorder had recorded (2026-11-25). Here every attempt of the plan
+    directory. A placeholder typo in one (``{rates}`` for ``{rate}``) would therefore pass
+    ``trials validate`` and the dry run, and then stop every executed trial after the
+    stack had run and the recorder had recorded. Here every attempt of the plan
     is rendered before the first one starts, with a stand-in recording directory: only the
     placeholder names matter, and the ``{arg_*}`` of a launch argument can differ from one
     combination to the next. The launch command, the action, the setup steps and the aux
     launches are rendered the same way, as ``_run_trial`` renders them, so a placeholder
-    that only a later combination lacks fails here too. Until the third review of 2026-11-25
-    the launch command was left out: a typo in its template stopped the first executed
-    trial, and left a failed attempt and a failure report for a trial that never launched.
+    that only a later combination lacks fails here too. The launch command is included: a
+    typo in its template would stop the first executed trial, and leave a failed attempt and
+    a failure report for a trial that never launched.
     """
     steps = {**DEFAULT_STEPS, **(steps or {})}
     campaign = plan.campaign
@@ -2927,20 +2913,20 @@ def run_plan(plan: cp.Plan, config: RunnerConfig, bags_dir: Path, *,
     producing nothing is worse than stopping and saying why.
 
     ``should_continue`` is checked BETWEEN trials, never mid-trial: aborting a
-    campaign must not interrupt a flight in progress or leave a bag unfinalized.
-    Stopping the aircraft itself is the e-stop's job, not this one.
+    campaign must not interrupt a trial in progress or leave a bag unfinalized.
+    Stopping the robot itself is the e-stop's job, not this one.
     ``on_result`` reports each trial as it finishes, so a caller can show
     progress instead of waiting for the whole batch.
 
     The ORDER is ``campaign_plan.execution_order``: the planner's own order
     unless the campaign declares ``order`` (randomized complete blocks with a
-    recorded seed, 2026-10-01). ``stop_on_block=None`` (the default) means
+    recorded seed). ``stop_on_block=None`` (the default) means
     "stop", except for a campaign that names a `gate` factor, where a blocked
     attempt is an expected outcome rather than a broken rig.
     """
     factors = plan.campaign.factors
     results: List[TrialResult] = []
-    # The metadata contract, refused before any trial starts (2026-10-02). The
+    # The metadata contract, refused before any trial starts. The
     # CLI refuses earlier, in main(); this covers every other caller of
     # run_plan (the web UI), dry runs included, because a dry run of such a
     # campaign shows a plan that merges levels it claims to sweep.
@@ -2949,11 +2935,11 @@ def run_plan(plan: cp.Plan, config: RunnerConfig, bags_dir: Path, *,
                                   Path(source).resolve().parents[2] if source else None)
     if refusal:
         raise RunnerError(refusal)
-    # Recordings on a disk that is not mounted (2026-11-25, review B2-8): the plan in hand
+    # Recordings on a disk that is not mounted: the plan in hand
     # reads their cells as missing, and running it would record them again. Raised as
     # trial_index.RecordingsNotMounted, which `trials` prints as an ERROR line.
     ti.require_recordings_mounted(Path(bags_dir).resolve().parents[1], plan.campaign.experiment)
-    # Every command of every attempt, rendered before the first one starts (2026-11-25): a
+    # Every command of every attempt, rendered before the first one starts: a
     # placeholder typo in a verify step otherwise surfaces after a trial has run and recorded.
     problems = plan_command_problems(plan, config, bags_dir, extra_verify=extra_verify, steps=steps)
     if problems:
@@ -3010,8 +2996,8 @@ def _run_plan_items(plan, config, bags_dir, factors, results, session, session_i
                 print(f"[runner] attempt {pos['position']}/{pos['of']}"
                       + (f" (block {pos['block']}, seed {pos['seed']})"
                          if pos.get("block") else f" (seed {pos['seed']})"))
-            # A REPEAT trial follows one of this invocation that was not blocked
-            # (2026-11-04): after a blocked one (a NO-GO, unconfirmed steps) the rig may
+            # A REPEAT trial follows one of this invocation that was not blocked:
+            # after a blocked one (a NO-GO, unconfirmed steps) the rig may
             # need the whole procedure again, so it gets the first-trial steps.
             repeat = bool(results) and results[-1].status != "blocked"
             result = run_trial(spec, factors, config, bags_dir,
@@ -3073,26 +3059,23 @@ def run_scratch(campaign: "cs.Campaign", config: RunnerConfig, bags_dir: Path, *
                 label: str = "", hooks: Optional[ProcessHooks] = None,
                 slim: bool = False, quiet_children: bool = False,
                 pause_before_action: bool = True) -> TrialResult:
-    """One ad-hoc diagnostic flight through the campaign's own machinery.
+    """One ad-hoc diagnostic trial through the campaign's own machinery.
 
-    2026-08-12, at the real rig: diagnostic flights that were not campaign
-    trials (a battery-vs-airframe discriminator hover, a fixes-confirmation
-    hover) were flown through hand-built tmux panes because the framework had
-    no scratch mode. The costs were all real: a drone that silently never
-    armed (the manual path skips the T-0 gate, whose drone_armable check
-    exists exactly for the firmware latch that caused it), a recorder
-    pre-typed with an already-existing bag name that captured 53 s of a landed
-    drone instead of the flight, and an operator juggling five panes
-    mid-flight.
+    A diagnostic trial that is not a campaign trial would otherwise run
+    through hand-built terminal panes, with real costs: a robot that silently
+    never starts (the manual path skips the T-0 gate, whose checks exist for
+    exactly such a latch), a recorder pre-typed with an already-existing bag
+    name that records the wrong part of the session, and an operator juggling
+    five panes mid-trial.
 
-    So a scratch flight is run_trial with the campaign's whole apparatus
+    So a scratch trial is run_trial with the campaign's whole apparatus
     (stack, aux launches, T-0 gate, operator steps, recorder) and three
     deliberate differences:
 
     * the bag goes to ``<experiment>/bags_scratch/<stamp>_scratch[_<label>]``,
       a directory the coverage index and the campaign expander NEVER read, and
       its metadata carries ``scratch: true`` as a second lock;
-    * the verify steps are skipped, because a scratch flight answers the
+    * the verify steps are skipped, because a scratch trial answers the
       operator's ad-hoc question rather than the campaign's contract;
     * no slim copy by default (``slim=True`` to keep one, which lands in
       ``bags_scratch_slim/`` and stays equally invisible to coverage).
@@ -3152,19 +3135,17 @@ def build_gate(campaign: "cs.Campaign", experiments_root: Path, *,
                execute: bool, override_reason: str = "") -> Optional[PreflightGate]:
     """The T-0 gate for a CLI run, from the campaign's own checklist.
 
-    2026-08-11: until today the CLI never constructed a gate at all — run_plan
-    was called with gate=None, so `--execute` launched, recorded and "verified"
-    trials with the checklist never run. The web UI gated; the CLI did not. It
-    was found the expensive way: a trial recorded 2x120 s against a robot whose
-    proxy was unreachable the whole time (the checklist's HARD host_reachable
-    and topic_rate probes would have refused it before the recorder started).
+    Without it, run_plan is called with gate=None, and `--execute` launches,
+    records and "verifies" trials with the checklist never run: a trial can
+    record against a robot whose proxy is unreachable the whole time, which
+    the checklist's HARD host_reachable and topic_rate probes would refuse
+    before the recorder starts.
 
     Dry runs stay ungated (nothing is launched, so there is nothing to probe).
-    A missing checklist file disables the gate LOUDLY rather than silently —
-    lint L8 keeps campaign-declared checklists existing, but an experiment with
-    no default checklist at all (the demos) still runs, and says so. Since
-    2026-11-26 only a simulation does: a hardware trial without a gate is
-    refused (hardware_trial_problems).
+    A missing checklist file disables the gate LOUDLY rather than silently.
+    Lint L8 keeps campaign-declared checklists existing, but an experiment with
+    no default checklist at all (the demos) still runs in simulation, and says
+    so. A hardware trial without a gate is refused (hardware_trial_problems).
     """
     if not execute:
         return None
@@ -3258,9 +3239,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "terminal is refused without it, because nobody could type "
                          "go. Without a terminal, the operator steps are printed but "
                          "not waited on.")
-    # Quiet is the default since 2026-12-09 (the operator found the stack output in the runner's
-    # terminal too much during a rig day). --quiet-stack stays accepted, so older command lines
-    # and the cockpit's pre-typed line keep working.
+    # Quiet is the default: the stack's output in the runner's terminal hides the campaign
+    # narrative. --quiet-stack stays accepted, so older command lines keep working.
     ap.add_argument("--quiet-stack", dest="quiet_stack", action="store_true", default=True,
                     help="the default: child process output (stack, aux, recorder) goes "
                          "only to the run log, and the terminal keeps the campaign "
@@ -3300,7 +3280,7 @@ def main(argv=None) -> int:
             return _main(ap, args)
         except KeyboardInterrupt as exc:
             # The trial that ran is already written as aborted (run_trial). A traceback here
-            # told the operator nothing (2026-11-25), so the run ends with what happened.
+            # tells the operator nothing, so the run ends with what happened.
             name = interrupt_signal_name(exc)
             print(f"\n[runner] INTERRUPTED ({name}): the campaign stopped. A trial that was "
                   f"running is written as aborted and never counts; `trials plan` shows what "
@@ -3346,7 +3326,7 @@ def _main(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         if not args.execute:
             print("=== DRY RUN — nothing will be launched or recorded ===")
         else:
-            # The same refusal as a campaign's (2026-11-26), for the scratch flight's shape.
+            # The same refusal as a campaign's, for the scratch trial's shape.
             domain, _basis = cs.trial_domain(next(campaign.combinations()).values,
                                              campaign.factors, config.simulation)
             refused = hardware_trial_problems(
@@ -3369,14 +3349,14 @@ def _main(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             pause_before_action=not args.no_pause)
         return 1 if result.status in ("blocked", "failed") else 0
 
-    # Refused before the plan is printed (third review of 2026-11-25): run_plan refuses it
-    # too, but only after the plan had shown the unmounted disk's cells as STILL MISSING.
+    # Refused before the plan is printed: run_plan refuses it too, but only after the plan
+    # has shown the unmounted disk's cells as STILL MISSING.
     ti.require_recordings_mounted(args.experiments_root, campaign.experiment)
     trials = ti.load_trials(args.experiments_root, campaign.experiment)
     plan = cp.build_plan(campaign, trials, args.include_unverified)
     bags_dir = args.experiments_root / campaign.experiment / backends.record_dirs(args.experiments_root)["recordings"]
     if args.execute:
-        # Before the plan is printed, like the disk check above (2026-11-26): a hardware trial
+        # Before the plan is printed, like the disk check above: a hardware trial
         # needs a gate (build_gate builds one exactly when the checklist exists) and a
         # terminal for its pose pause. run_plan refuses the same for every other caller.
         refused = hardware_plan_problems(
@@ -3396,7 +3376,7 @@ def _main(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
                       override_reason=args.gate_override or "")
     if not args.execute:
         # Dry runs are ungated, so the per-trial line cannot name the pre-launch checks: say
-        # once what every executed trial will run before its stack (2026-11-04).
+        # once what every executed trial will run before its stack.
         rel, checklist = gate_checklist(campaign, args.experiments_root)
         if checklist.is_file():
             names = PreflightGate(checklist=checklist).stage_checks("pre_launch")
@@ -3422,7 +3402,7 @@ def _main(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         colour = {"blocked": "31;1", "failed": "31"}.get(result.status, "32")
         label = _c(colour, result.status)
         # A trial with contract problems ran and is recorded, but it never counts and the
-        # next run records it again: "OK" used to say the opposite (2026-11-25).
+        # next run records it again, so the line does not call it "OK".
         problems = contract_problems(result)
         if problems:
             unverified += 1

@@ -13,13 +13,13 @@ L5  a campaign's pre-flight operator_steps must not start ROS processes: a
     operator_live_steps.
 L11 every record profile, and every explicit record_topics list, must record
     /rosout. On goTo flights the /rosout log is a recorder of the commanded
-    reference itself (the swarm server logs every go_to call, and the
-    2026-08-13 goto_tracking analysis reconstructs lateral tracking from it),
+    reference itself (the swarm server logs every go_to call, and an
+    analysis can reconstruct the lateral tracking from it),
     besides being the trim-window and backfill source for every bag. A profile
     edit that drops it would silently make future flights unanalyzable, so the
     guard lives here rather than in prose.
 L16 on a real robot (`simulation: false`), runner.yaml's `explore:` block may
-    not open every parameter (2026-10-16, Explore mode). Its
+    not open every parameter. Its
     `param_whitelist` is what a Foxglove tab may change on a running stack, so
     a pattern such as `.*` would make every gain and every safety limit of the
     robot writable from a browser. Name each parameter you allow. In
@@ -89,13 +89,11 @@ def test_every_record_profile_records_rosout():
     """L11 - /rosout is a recorder of the commanded reference, not just a log.
 
     On goTo flights nothing streams a setpoint topic: the reference is
-    reconstructed from the swarm server's go_to log on /rosout (the
-    goto_tracking analysis, 2026-08-13), cross-checked against the flight-time
-    commanded_waypoints.json. /rosout is also what the trim windows and the
-    metadata backfill read. Today every profile inherits it from a composed
-    topic group; this pins that so a future profile (or a group edit) cannot
-    silently drop the channel and make every flight recorded on it
-    unanalyzable.
+    reconstructed from the swarm server's go_to log on /rosout. /rosout is
+    also what the trim windows and the metadata backfill read. Every profile
+    inherits it from a composed topic group, and this pins that so a future
+    profile (or a group edit) cannot silently drop the channel and make every
+    flight recorded on it unanalyzable.
     """
     from robofacts.record_profiles import build_topics, profiles
 

@@ -34,7 +34,7 @@
 {%- endmacro -%}
 
 {%- macro view_toggle(table_id) -%}
-{#- Table or cards, the cards by default since 2026-10-22. Hidden until
+{#- Table or cards, the cards by default. Hidden until
     app.js shows it: without the script the table is the whole page. -#}
 <div class="viewbar" data-views="{{ table_id }}" hidden>
   <span class="seg" role="group" aria-label="show the trials as">
@@ -149,7 +149,7 @@
     {%- if r.reason and r.status != 'usable' %}<div class="small muted why" title="{{ r.reason }}">{{ r.reason.splitlines()[0][:110] }}{{ '…' if r.reason|length > 110 }}</div>{% endif %}</td>
   {% if show_campaign %}<td class="nowrap">
     {%- if r.campaign and r.campaign in data.campaigns -%}<a href="{{ url_for('campaign_view', experiment=experiment, name=r.campaign) }}">{{ r.campaign }}</a>
-    {%- elif r.campaign %}{{ r.campaign }}{% else %}<span class="muted" title="no attempt-ledger line names its campaign (run before the ledger, 2026-10-01, or by hand)">—</span>{% endif %}
+    {%- elif r.campaign %}{{ r.campaign }}{% else %}<span class="muted" title="no attempt-ledger line names its campaign (run before the ledger existed, or by hand)">—</span>{% endif %}
     {%- set others = r.counts_for|reject('equalto', r.campaign)|list -%}
     {%- if others %}<div class="small muted" title="its cell is also in these campaigns' plans, so it counts as their coverage too">also counts for {{ others|join(', ') }}</div>{% endif %}</td>{% endif %}
   <td class="cellcol">{{ cell_chips(r.values, varying, data.defaults) }}</td>
@@ -253,7 +253,7 @@
             data-experiment="{{ experiment }}" data-campaign="{{ campaign }}"
             data-kind="{{ kind }}" data-index="{{ index }}" data-url="{{ url_for('operator_step') }}">▶ run</button>
     <button type="button" class="copystep btn-small" data-copy="{{ step.cmd or step.run }}"
-            title="copy the one-liner (exactly what a cockpit pane pre-types)">⧉</button>
+            title="copy the one-liner (exactly what a terminal pane pre-types)">⧉</button>
     <code>{{ step.cmd or step.run }}</code>
   </div>
   <pre class="stepout" style="display:none;font-size:.8rem"></pre>

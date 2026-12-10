@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Where heavy bags are written and where they are moved to (2026-08-04).
+"""Where heavy bags are written and where they are moved to.
 
 The plumbing shared by the two halves of the replay-grade storage path:
 
@@ -164,8 +164,7 @@ def resolve_bags_dir(spec: Optional[str], *, experiment: str, repo_bags_dir: Pat
     ``--bags-root`` flag:
 
         None / "" / "repo" / "internal"   the repo's experiments/<name>/bags
-                                         (the default, and what every trial
-                                          recorded before 2026-08-04)
+                                         (the default)
         "external"                       storage.yaml's external_dest for this host
         "/abs/path"                      that root, laid out the same way
 

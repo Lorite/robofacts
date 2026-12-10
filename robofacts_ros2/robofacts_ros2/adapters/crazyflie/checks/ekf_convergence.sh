@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Onboard EKF agrees with MOCAP to within a few cm, sampled NOW. This is the
 # check that cannot be front-loaded: it needs a live drone sample, so it must
-# run seconds before arming (skipping it before the 2026-07-23 shadow flight is
-# what let a blind estimator take off).
+# run seconds before arming (a flight that skipped it took off on a blind
+# estimator, 2026-07-23).
 #
 #   ekf_convergence.sh cf=cf1 [max_err_m=0.05] [gt_topic=/poses]
 source "${PF_LIB:-$(dirname "${BASH_SOURCE[0]}")/../../../preflight/lib/common.sh}"

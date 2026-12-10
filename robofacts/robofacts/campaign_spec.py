@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Declarative trial and campaign specification.
 
-A trial used to exist only as loose variables inside a run notebook, so nothing
-could enumerate the space, diff it against what had been recorded, or hand a
-chosen point to a runner. This makes a trial a **value**.
+Without a spec, a trial exists only as loose variables inside a run notebook, so
+nothing can enumerate the space, diff it against what has been recorded, or hand
+a chosen point to a runner. This makes a trial a **value**.
 
 Two files, deliberately separate:
 
@@ -61,8 +61,8 @@ VALID_KINDS = {"host", "launch_arg", "record_profile", "internal", "gate", "oper
 #: to every level, and ``per_level`` adds or overrides arguments per level.
 CHECK_RESERVED = {"script", "args", "per_level", "realized", "text", "hard", "calibrate", "parallel"}
 
-#: The two domains a trial can belong to (2026-10-06, the coverage view per
-#: condition and domain). A trial is `simulation` when its runner.yaml says
+#: The two domains a trial can belong to (the coverage view per condition and
+#: domain). A trial is `simulation` when its runner.yaml says
 #: `simulation: true`, or when one of its factor levels declares the trial
 #: simulated (a swarm server's `backend: sim`), else `hardware`.
 DOMAINS = ("simulation", "hardware")
@@ -76,8 +76,8 @@ COVERAGE_MODES = ("match", "any")
 FACTOR_CHECK_MODES = ("binding", "calibration")
 
 #: The meaning of each level of a ``maps_to.kind: gate`` factor, when the
-#: factor does not spell it out under ``maps_to.modes``. Added 2026-10-01 for
-#: the SAC 2027 gate-effect experiment: ``off`` is a SHADOW gate (every check
+#: factor does not spell it out under ``maps_to.modes``. For a gate-effect
+#: experiment: ``off`` is a SHADOW gate (every check
 #: runs and its verdict is recorded, a NO-GO never blocks), so both arms carry
 #: a verdict and the only difference between them is the blocking decision.
 DEFAULT_GATE_MODES = {"on": "binding", "off": "shadow", "disabled": "disabled"}
@@ -89,10 +89,10 @@ GATE_MODE_NAMES = ("binding", "shadow", "disabled")
 #: parked campaign from failing the build while every other defect still does.
 BLOCKED_MARKER = "BLOCKED LEVEL"
 
-#: Spoken operator cues (2026-10-13). The runner speaks a campaign's
-#: ``voice_cues`` during the recorded action and its ``voice_announce`` lines
-#: at fixed moments of the trial, through operator_voice.py and the laptop's
-#: voice daemon. These are the moments a ``voice_announce`` may name.
+#: Spoken operator cues. The runner speaks a campaign's ``voice_cues`` during
+#: the recorded action and its ``voice_announce`` lines at fixed moments of the
+#: trial, through operator_voice.py and a voice daemon on the operator's
+#: computer. These are the moments a ``voice_announce`` may name.
 VOICE_ANNOUNCE_KEYS = ("before_launch", "record_start", "record_end", "gate_blocked", "gate_passed")
 #: Keys of one ``voice_cues`` entry.
 VOICE_CUE_KEYS = ("at_s", "text")
@@ -114,28 +114,27 @@ class Factor:
     metadata_key: Optional[str] = None
     maps_to: Dict[str, Any] = field(default_factory=dict)
     #: level -> other spellings of it seen in already-recorded metadata. Host
-    #: names in particular were written ad hoc before this existed ("local",
-    #: "lori@jetson"), and without aliases every historical bag would be
+    #: names in particular are often written ad hoc ("local", "user@robot"),
+    #: and without aliases every historical bag would be
     #: permanently unmatchable against the canonical levels.
     aliases: Dict[Any, List[str]] = field(default_factory=dict)
     #: level -> why it CANNOT BE RUN TODAY. A level stays declared (it is a real
     #: point of the space, and bags recorded on it must keep matching) but no
     #: campaign may ask for it, and every surface that loads a campaign refuses.
     #:
-    #: The incident: `icra_budget_latency_ab` swept `latency_stamping: [off, on]`
-    #: while the firmware capture-time stamping it names did not exist. The
-    #: factor is operator-applied, so nothing in the rig could tell the two arms
-    #: apart: the `on` trials would have flown STOCK firmware and recorded a bag
-    #: labelled `latency_stamping=on`, i.e. a meaningless cell that reads as
+    #: The failure it prevents: a campaign sweeps `latency_stamping: [off, on]`
+    #: while the firmware capture-time stamping it names does not exist yet. The
+    #: factor is operator-applied, so nothing in the rig can tell the two arms
+    #: apart: the `on` trials would run STOCK firmware and record a bag
+    #: labeled `latency_stamping=on`, i.e. a meaningless cell that reads as
     #: coverage forever. A level whose apparatus does not exist has to be refused
-    #: at plan time, before anyone drives to the lab.
+    #: at plan time, before anyone travels to the rig.
     blocked: Dict[Any, str] = field(default_factory=dict)
-    #: A REALIZED-CONDITION CHECK (2026-10-06, SAC 2027 framework paper). A
-    #: level is a claim (``lighting=lights_dimmed``) until a measurement on the
-    #: rig confirms it. When a trial's value of this factor is set, the runner
-    #: adds this check to the trial's T-0 gate with the level's own arguments
-    #: (``factor_check_entries``), so a trial declared dimmed with the lights
-    #: on is refused before anything is recorded. Normalized form:
+    #: A REALIZED-CONDITION CHECK. A level is a claim (``lighting=lights_dimmed``) until a
+    #: measurement on the rig confirms it. When a trial's value of this factor is set, the
+    #: runner adds this check to the trial's T-0 gate with the level's own arguments
+    #: (``factor_check_entries``), so a trial declared dimmed with the lights on is refused
+    #: before anything is recorded. Normalized form:
     #: ``{script, args, per_level: {level: {arg: value}}, realized, hard}``.
     check: Optional[Dict[str, Any]] = None
     #: Why a factor the operator realizes is NOT checked. Lint L13 requires a
@@ -146,7 +145,7 @@ class Factor:
     #: the trial's domain (a swarm server's `backend: sim` runs no hardware in an
     #: experiment that otherwise flies). Levels not named follow runner.yaml.
     domain: Dict[Any, str] = field(default_factory=dict)
-    #: How a campaign's plan matches this factor (2026-12-10). ``match``, the
+    #: How a campaign's plan matches this factor. ``match``, the
     #: default: a trial covers a cell only at the cell's level, also when the
     #: campaign does not name the factor (it is then planned at its default).
     #: ``any``: every trial still records its level, but a campaign that names
@@ -170,7 +169,7 @@ class Factor:
 
 #: Parsed YAML by (path, mtime, size), handed out as deep copies. A page that
 #: lists 27 campaigns parsed the shared factors.yaml 27 times on every request,
-#: which made the web UI's experiment page take seconds (2026-10-16). A
+#: which made the web UI's experiment page take seconds. A
 #: changed file has a new mtime, so an edit is never missed.
 _YAML_CACHE: Dict[tuple, Any] = {}
 
@@ -479,9 +478,9 @@ def load_factors(experiment: Optional[str] = None,
     return factors
 
 
-#: When a step applies within ONE runner invocation (2026-11-04): ``first``
+#: When a step applies within ONE runner invocation: ``first``
 #: only on its first trial, ``repeat`` only on the trials after it, ``always`` on every
-#: trial (the default, which is every step before this key existed). A repeated trial of a
+#: trial (the default). A repeated trial of a
 #: campaign rarely needs the whole setup again: a 16 s square uses almost no battery, and
 #: a drone that boots where it landed needs no re-placement. A runner that stops (a
 #: blocked trial, Ctrl-C) starts again with the ``first`` steps, so a broken repeat
@@ -553,14 +552,13 @@ def render_argv(template: str, values: Dict[str, Any]) -> List[str]:
     argument it stands in.
 
     The template is split first (``shlex``, as a shell splits it) and each argument is then
-    filled with ``str.format``. The other order, fill and then split, let a value reshape the
-    command (2026-11-25): a project folder with a space made ``{recording}`` two arguments, a
-    level with an apostrophe made the split raise, and a value read back from the ledger
-    could add options of its own. A value that is a list (``{bags}`` of a cohort analysis)
+    filled with ``str.format``. The other order, fill and then split, lets a value reshape the
+    command: a project folder with a space makes ``{recording}`` two arguments, a level with
+    an apostrophe makes the split raise, and a value read back from the ledger could add
+    options of its own. A value that is a list (``{bags}`` of a cohort analysis)
     and is a whole argument becomes one argument per item, each one whole. Inside a larger
     argument (``bash -c "python3 a.py {bags} | tee log"``, ``--bags={bags}``) its items are
-    joined with spaces, as all bags were before the second review of 2026-11-25: until the
-    third review they were written as a Python list there (``['/r/t1', '/r/t2']``). An
+    joined with spaces, never written as a Python list (``['/r/t1', '/r/t2']``). An
     unknown placeholder raises KeyError, as ``str.format`` does.
     """
     joined = {k: " ".join(str(item) for item in v) if isinstance(v, (list, tuple)) else v
@@ -604,7 +602,7 @@ class TrialSpec:
     order: Optional[Dict[str, Any]] = None
     #: The factors the campaign NAMES (sweep, fixed, --set), as opposed to the
     #: defaults every trial carries. A factor check runs, and an operator
-    #: factor is recorded, only when named (2026-10-06): a default nobody
+    #: factor is recorded, only when named: a default nobody
     #: staged or checked is not a realized condition. None = unknown (a spec
     #: built by hand), which runs every declared check.
     named: Optional[List[str]] = None
@@ -635,8 +633,8 @@ class TrialSpec:
                 continue
             names = factor.maps_to.get("names") or [factor.maps_to["name"]]
             # `level_values` translates a semantic level into the string the
-            # launch actually needs — e.g. airframe `patched` selecting the
-            # mocap asset `cfb1_paperv1`. Without it the two would have to be
+            # launch actually needs, e.g. airframe `patched` selecting the
+            # mocap asset `robot1_patched`. Without it the two would have to be
             # separate factors that a campaign could set inconsistently.
             resolved = (factor.maps_to.get("level_values") or {}).get(v, v)
             if isinstance(resolved, dict):
@@ -689,14 +687,14 @@ class Campaign:
     #: verify steps are universal (did it fly), these are specific to what
     #: this campaign asked a human to do.
     verify_steps: List[Dict[str, Any]] = field(default_factory=list)
-    #: Campaign-scoped setup steps (2026-11-04), run AFTER runner.yaml's ``setup_steps``
+    #: Campaign-scoped setup steps, run AFTER runner.yaml's ``setup_steps``
     #: and before the stack launches, ``{name, command, required, when}``. The reset a
     #: repeated trial needs (a drone's radio power cycle, so its frame restarts
     #: where it landed) belongs to the campaign that repeats, not to every trial of the
     #: experiment. ``{factor}`` and ``{arg_*}`` placeholders fill as in runner.yaml.
     setup_steps: List[Dict[str, Any]] = field(default_factory=list)
     #: False opts this campaign out of the robots' reset steps (robots.yaml ``reset:``, run for
-    #: the robots runner.yaml declares, 2026-11-04). Default True.
+    #: the robots runner.yaml declares). Default True.
     robot_reset: bool = True
     #: The T-0 gate for THIS campaign, relative to the experiment directory.
     #: Empty = the experiment's config/preflight_checklist.json.
@@ -708,7 +706,7 @@ class Campaign:
     #: the ceiling — the first attempt subtracted checks from a shared list, which
     #: made the gate something you had to read two files to understand.
     preflight_checklist: str = ""
-    #: Randomized execution order (2026-10-01): ``{shuffle: bool, seed: int,
+    #: Randomized execution order: ``{shuffle: bool, seed: int,
     #: blocks: bool | int}``. Empty = the planner's own order, unchanged.
     #: ``blocks: true`` makes randomized complete blocks, one per repetition
     #: of the least-repeated cell, each holding every cell, and ``shuffle`` draws
@@ -718,13 +716,13 @@ class Campaign:
     #: binding (default) | calibration: see FACTOR_CHECK_MODES. A calibration
     #: campaign runs only with --scratch, so its bags never count.
     factor_checks: str = "binding"
-    #: Per-cell repetition counts (2026-10-01): a list of
+    #: Per-cell repetition counts: a list of
     #: ``{where: {factor: level, ...}, repetitions: N}``. The first entry whose
     #: ``where`` matches a combination sets its count, else ``repetitions``.
     #: Exists so a control cell can be repeated more often than the treatment
     #: cells inside ONE campaign, which a randomized block design needs.
     repetitions_where: List[Dict[str, Any]] = field(default_factory=list)
-    #: Spoken cues during the recorded action (2026-10-13): a list of
+    #: Spoken cues during the recorded action: a list of
     #: ``{at_s, text}``, ``at_s`` in seconds after the recording start (the
     #: moment the action starts, 1 s after the recorder). Kept raw here and
     #: checked by ``validate``, and the runner sorts them by time. Empty = none.
@@ -736,7 +734,7 @@ class Campaign:
     voice_announce: Any = None
     source: Optional[Path] = None
     #: The factors the campaign FILE names in ``sweep`` or ``fixed``, before any
-    #: ``--set`` (2026-12-10). A factor with ``coverage: any`` narrows the plan
+    #: ``--set``. A factor with ``coverage: any`` narrows the plan
     #: only when the file names it: a ``--set`` of it records the level a trial
     #: realizes (which of two identical robots ran it), it does not ask for a
     #: narrower count.
@@ -751,7 +749,7 @@ class Campaign:
         return self.repetitions
 
     def combinations(self) -> Iterator[TrialSpec]:
-        """The full cross product. Phase 3 subtracts what already exists."""
+        """The full cross product. The planner subtracts what already exists."""
         names = sorted(self.sweep)
         level_lists = [self.sweep[n] for n in names]
         for combo in itertools.product(*level_lists) if names else [()]:
@@ -799,7 +797,7 @@ def _build_campaign(path: Path, experiments_root: Optional[Path] = None,
         # A --set value arrives as text; a YAML level may be an int or a bool. Match
         # it to the declared level by its printed form so `--set
         # injected_latency_ms=0` pins the int level 0 rather than failing as the
-        # string '0' (2026-09-23, first --scratch flight from the laptop).
+        # string '0'.
         if name in factors:
             declared = {str(lv): lv for lv in factors[name].levels}
             value = [declared.get(v, v) for v in value]
@@ -905,7 +903,7 @@ def validate(campaign: Campaign) -> List[str]:
                                     f"{reason}")
 
     # A level listed twice doubled the cells that want it, so the campaign asked for twice
-    # the trials of that level and could never be covered as written (found 2026-11-25).
+    # the trials of that level and could never be covered as written.
     # Type and value both count: Python finds 1, 1.0 and true equal, but they are three
     # distinct levels with three spellings in the metadata.
     for name, value in campaign.sweep.items():
@@ -923,7 +921,7 @@ def validate(campaign: Campaign) -> List[str]:
     if campaign.repetitions < 1:
         problems.append(f"repetitions must be >= 1 (got {campaign.repetitions})")
 
-    # Step timing within a runner invocation (2026-11-04): first | repeat | always.
+    # Step timing within a runner invocation: first | repeat | always.
     problems += _when_problems("operator_steps", campaign.operator_steps)
     for i, st in enumerate(campaign.setup_steps):
         if "_invalid" in st:
@@ -1095,13 +1093,11 @@ def contract_refusal(campaign: Campaign,
                      experiments_root: Optional[Path] = None) -> Optional[str]:
     """The refusal message when a campaign fails the metadata contract, else None.
 
-    A hard refusal since 2026-10-02 (it printed a warning and exited 0 before,
-    while the guide and the paper said "refused"). Two cases, both named:
+    A hard refusal, not a warning. Two cases, both named:
 
     * a swept factor with no ``metadata_key``: the planner cannot tell its
       levels apart, merges them into one cell, and every trial flies at the
-      first level while the campaign claims the sweep (mutant D_P3 of the E3
-      study, experiments/llm_design_study/gold/broken/);
+      first level while the campaign claims the sweep;
     * a swept factor whose key the contract does not declare as
       ``factor: true``: its coverage can never be measured.
 

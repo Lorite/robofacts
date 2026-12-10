@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Explore one campaign condition live: its stack, a Foxglove view that may change parameters.
 
-Added 2026-10-16. Before a campaign runs, its author debugs and tunes the
+Before a campaign runs, its author debugs and tunes the
 stack: watch it in Foxglove, change a gain, see what happens. Doing that by hand
 means retyping the launch command and its arguments, and it leaves no record of
 which values were tried. Explore brings up exactly the stack a trial of the
@@ -12,7 +12,7 @@ arguments, the aux launches) and adds two things a trial never has:
   expressions of runner.yaml's ``explore.param_whitelist``. The trial
   livestream bridge stays read-only: a browser tab must never be able to change
   a flight that is being recorded as coverage;
-* the ``explore.viewers`` of runner.yaml (2026-10-17): windows for a human,
+* the ``explore.viewers`` of runner.yaml: windows for a human,
   such as the simulator's GUI attached to its headless server (``gz sim -g``)
   or RViz. They are started after the bridge and stopped first. They read the
   running stack and change nothing in it, so the stack stays exactly the one a
@@ -22,7 +22,7 @@ arguments, the aux launches) and adds two things a trial never has:
   read live (the run page's change table) and, at stop, every parameter that
   changed (from, to) goes to
   ``runs/explore/<stamp>_explore[_<label>]/parameter_changes.yaml``;
-* since 2026-10-17, ``ExploreControls``: what the run page may do while
+* ``ExploreControls``: what the run page may do while
   the stack runs. Start one of runner.yaml's ``explore.actions`` at a time
   (take off, fly a route, land) and stop it with SIGTERM, set a changed
   parameter back to its starting value, record the running stack to a scratch
@@ -309,9 +309,9 @@ def _action_running(proc, own_group: bool) -> bool:
     """Whether an action still runs: its command runs, or, for a local action (it leads its own
     process group, see start_background), any process of that group lives, also after the
     command itself has exited. The rule of the runner (remote_exec_utils._running): a wrapper
-    that starts the flight in the background and exits still has a flight to stop. Before the
-    third review of 2026-11-25 Explore looked only at the wrapper: the slot freed under a
-    flying robot, Stop answered that no action ran, and the stack stopped under the flight."""
+    that starts the flight in the background and exits still has a flight to stop. A look at the
+    wrapper alone would free the slot under a flying robot, Stop would answer that no action
+    runs, and the stack would stop under the flight."""
     if _exited(proc) is None:
         return True
     pid = getattr(proc, "pid", None)
@@ -379,8 +379,8 @@ def terminate_action(proc, target, cmd: List[str]) -> None:
 
     Locally the action has its own process group (start_background), so the
     group gets the signal, also after the command that leads it has exited and
-    been reaped (os.getpgid fails then, and before the third review of
-    2026-11-25 nothing was signalled). Remotely the local process is only the
+    been reaped (os.getpgid fails then, which would leave the group without a
+    signal). Remotely the local process is only the
     ssh tunnel, and closing it would hang up the script without a landing, so
     the script itself is signalled in the container by its command line.
     """
@@ -400,7 +400,7 @@ def kill_action(proc, target, cmd: List[str]) -> None:
 
 
 class ExploreControls:
-    """What the run page may do to a live exploration (2026-10-17).
+    """What the run page may do to a live exploration.
 
     run_explore binds it once the stack is READY and unbinds it in its
     ``finally``, before the stack comes down: a running action gets SIGTERM
@@ -486,7 +486,7 @@ class ExploreControls:
                 a.pop("own_group", None)
         if record:
             # The parameter snapshot is for the metadata, not for a page that polls
-            # every 1.5 s (249 values in the Gazebo stand-in, 2026-10-17).
+            # every 1.5 s (249 values in one Gazebo simulation).
             for key in ("proc", "parameters", "changed"):
                 record.pop(key, None)
             record["seconds"] = round(self._now() - record["t0"], 1)

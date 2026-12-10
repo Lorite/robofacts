@@ -47,13 +47,13 @@ from . import trial_index as ti
 from . import trial_media as tm
 
 
-#: The three classes of a trial, the words of the SAC 2027 paper (Equation 4 there,
-#: ``trial_index.Trial.status`` here): only a usable trial counts as coverage.
+#: The three classes of a trial (``trial_index.Trial.status``): only a usable trial
+#: counts as coverage.
 CLASSES = ("usable", "unverified", "excluded")
 
 #: Every status a record can have, in the order filters list them: the class of a
-#: usable or unverified trial; the reason of an excluded one (the paper's aborted,
-#: quarantined or no data, plus scratch for a scratch recording); and the outcome
+#: usable or unverified trial; the reason of an excluded one (aborted, quarantined
+#: or no data, plus scratch for a scratch recording); and the outcome
 #: of an *attempt* that left no trial behind (blocked by the gate, failed before
 #: its metadata, interrupted), from the attempt ledger.
 STATUSES = ("usable", "unverified", "aborted", "quarantined", "no-data", "scratch",
@@ -144,7 +144,7 @@ class TrialRecord:
     exclusion: Optional[Dict[str, Any]] = None
     corrections: List[Dict[str, Any]] = field(default_factory=list)
     #: The steps an operator turned off for the trial (``steps_disabled`` of its metadata,
-    #: written since 2026-11-25), such as ``action`` when the action never ran.
+    #: such as ``action`` when the action never ran.
     steps_disabled: List[str] = field(default_factory=list)
 
     @property
@@ -492,10 +492,10 @@ def _associate_results(folders: List[Dict[str, Any]], names: Iterable[str]
 def _started(name: str, ledger_row: Optional[Dict[str, Any]]) -> str:
     """When the attempt started, in UTC, as ISO 8601 with a trailing ``Z``.
 
-    The ledger's ``ts_start`` and the stamp of a trial's name are both UTC. The time used to
-    be cut to its first 19 characters, which dropped the zone, so the table and ``--json``
-    showed a UTC time that read as local time (2026-11-25). A ``ts_start`` with another
-    offset is converted. Text that is not an ISO time is shown as it is, without a zone.
+    The ledger's ``ts_start`` and the stamp of a trial's name are both UTC. Cutting the time to
+    its first 19 characters would drop the zone, and the table and ``--json`` would show a UTC
+    time that reads as local time. A ``ts_start`` with another offset is converted. Text
+    that is not an ISO time is shown as it is, without a zone.
     """
     if ledger_row and ledger_row.get("ts_start"):
         text = str(ledger_row["ts_start"])
@@ -521,11 +521,11 @@ def _lookup(path: Path, kind: Callable[[int], bool]) -> Tuple[bool, str]:
     """``(answer, "")`` of a file check (``kind`` is ``S_ISREG`` or ``S_ISDIR``), or
     ``(False, why)`` when the path cannot even be looked up: a trial label over the file
     system's limit for a name (``File name too long``, left in the ledger by an attempt whose
-    recorder failed on it) must not stop the listing of the whole experiment (2026-11-25).
+    recorder failed on it) must not stop the listing of the whole experiment.
 
     It calls ``os.stat`` itself. ``Path.is_file`` raises that error on Python 3.10 to 3.13
-    and returns False on 3.14, so on 3.14 the reason was lost and the record read as a
-    trial without a run log (the CI job core-no-ros (3.14), 2026-11-25)."""
+    and returns False on 3.14, so on 3.14 the reason would be lost and the record would read
+    as a trial without a run log."""
     try:
         mode = os.stat(path).st_mode
     except OSError as exc:
@@ -859,7 +859,7 @@ def _load_campaigns(root: Path, experiment: str) -> Dict[str, Any]:
 
 
 def class_label(r: "TrialRecord") -> str:
-    """``usable``, ``excluded (aborted)``, or ``attempt: blocked``: the paper's words."""
+    """``usable``, ``excluded (aborted)``, or ``attempt: blocked``: the words a list shows."""
     if r.trial_class is None:
         return f"attempt: {r.status}"
     if r.trial_class == "excluded":

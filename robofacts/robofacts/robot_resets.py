@@ -1,18 +1,17 @@
-"""Per-robot reset steps, declared once in ``common/config/robots.yaml`` (2026-11-04).
+"""Per-robot reset steps, declared once in ``common/config/robots.yaml``.
 
 Why. A robot can carry state from the previous session into the next trial, and the stack then
-fails in ways that look like something else. On 2026-11-04 a swarm server hung twice at
-the first trial of a run because the drone still streamed the log blocks of the previous
-session ("Received unrequested data for block: 6", no parameter TOC, killed after 50 s), while the
-repeat trials, which ran a campaign's radio power cycle first, never hung. The reset belongs to the
-robot, not to one campaign: every experiment that flies that robot needs it.
+fails in ways that look like something else. A drone that still streams the log blocks of the
+previous session can make its driver hang at the first trial of a run, while the repeat trials,
+which run a campaign's radio power cycle first, never hang. The reset belongs to the robot, not
+to one campaign: every experiment that uses that robot needs it.
 
 How. ``robots.yaml`` gives a robot an optional ``reset:`` list, next to its ``estop``::
 
     drone:
       reset:
         - name: drone_radio_power_cycle
-          command: python3 scripts/bench/drone_power_cycle_check.py 1
+          command: python3 scripts/drone_power_cycle.py 1
           when: always           # always (default) or repeat; first is allowed too
           required: true         # default true: a failing reset blocks the trial
         - name: camera_access_point_back

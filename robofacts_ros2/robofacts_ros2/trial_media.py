@@ -27,7 +27,7 @@ UI falls back to the spectator video's poster or to a plot of the trial.
 
 A card shows its pictures in this order: the trial video, the camera, then the
 result plots. An experiment whose result is a plot (a map, a trajectory) puts
-the plots first, when a trial has one (2026-10-22)::
+the plots first, when a trial has one::
 
     card:
       first: plots      # or camera, the default

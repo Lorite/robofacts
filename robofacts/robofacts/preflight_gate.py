@@ -16,31 +16,30 @@ its reason, and the exact checks that failed are written into the trial's
 and can be excluded from analysis on purpose rather than by accident.
 
 The override never passes a failed ``[HARD]`` item or a factor check that did not
-pass (2026-11-26): the first is a condition no trial may run under, and the second
+pass: the first is a condition no trial may run under, and the second
 leaves the trial's declared level unconfirmed. Such a trial is blocked, with or
 without the override.
 
 Why the default freshness window is zero
 ----------------------------------------
-The 2026-07-22 incident flew with three safety layers down, each "verified"
-earlier in the session. The lesson recorded is that a check which passed
-minutes ago is worthless. So ``max_age_s=0`` re-runs the gate before *every*
-trial. Raising it trades that guarantee for sweep speed — a deliberate,
+A trial can run with three safety layers down, each "verified" earlier in the
+session. A check which passed minutes ago is worthless. So ``max_age_s=0``
+re-runs the gate before *every* trial. Raising it trades that guarantee for sweep speed — a deliberate,
 per-experiment decision, recorded in the metadata as ``reused_age_s``.
 
-The persistent verdict log (2026-10-01, SAC 2027 framework paper)
-------------------------------------------------------------------
-A NO-GO produces no bag, so it produces no metadata, and until this change its
-verdict survived only in the terminal and the per-trial run log. Every verdict
-(GO, NO-GO, overridden, shadow, disabled) is now also appended as one JSON line
+The persistent verdict log
+--------------------------
+A NO-GO produces no bag, so it produces no metadata, and without this log its
+verdict survives only in the terminal and the per-trial run log. Every verdict
+(GO, NO-GO, overridden, shadow, disabled) is also appended as one JSON line
 to ``experiments/<experiment>/runs/preflight_gate.jsonl`` when the gate knows
 where that is (``log_path``, set by the runner's ``build_gate``). The line
 format is the one an experiment's gate-log specification
 defined. Writing it is never fatal: a read-only ``runs/`` must not turn a GO
 into a crash.
 
-Modes (2026-10-01, the ``gate`` factor kind)
---------------------------------------------
+Modes (the ``gate`` factor kind)
+--------------------------------
 ``binding`` is the normal gate. ``shadow`` runs every check and records the
 verdict, but a NO-GO never blocks (it is an override whose reason starts with
 ``shadow``). ``disabled`` runs nothing. A campaign selects the mode per trial
@@ -48,15 +47,15 @@ through a factor of ``maps_to.kind: gate``, which the runner refuses unless the
 experiment's ``runner.yaml`` declares ``simulation: true``: a shadow gate on a
 real robot would fly a trial the checks said no to.
 
-Trial variables (2026-10-01)
-----------------------------
+Trial variables
+---------------
 ``check(label, values)`` passes every scalar factor value to
 ``run_preflight.py`` as ``--var <factor>=<level>``, so a checklist can say
 ``${world}`` or ``${n_vehicles}``. Variables given to the gate explicitly win
 over the trial's values, and both win over the checklist's own defaults.
 
-Factor checks (2026-10-06, realized conditions)
------------------------------------------------
+Factor checks (realized conditions)
+-----------------------------------
 A factor may declare a check whose arguments depend on its level (a lighting
 level and its brightness band, ``campaign_spec.factor_check_entries``). The
 runner hands those entries to ``with_extra()``, and the gate runs the
@@ -66,8 +65,8 @@ back in ``GateResult.factor_checks`` (factor, level, result, the check's own
 detail with the measured value), which the runner writes into the trial's
 metadata and the gate log keeps for a NO-GO.
 
-The stop latch as a measured value (2026-10-12)
------------------------------------------------
+The stop latch as a measured value
+----------------------------------
 The ``stop_latch`` check (``checks/stop_latch.sh``, the 120 s rule of
 ``stop_latch_clear.STOP_LATCH_MAX_AGE_S``) reports the latch's age. The gate
 lifts it into ``GateResult.stop_latch`` (result, ``age_s``, detail), which the
@@ -142,7 +141,7 @@ class GateResult:
     checked_at: str = ""
     reused_age_s: Optional[float] = None
     failed_checks: List[str] = field(default_factory=list)
-    #: One item per FAIL or ERR (2026-11-04): check, detail, the entry's text and its optional
+    #: One item per FAIL or ERR: check, detail, the entry's text and its optional
     #: ``speak`` sentence, for the spoken NO-GO reasons (gate_speech.py).
     failed_items: List[Dict[str, Any]] = field(default_factory=list)
     output_tail: List[str] = field(default_factory=list)
@@ -160,7 +159,7 @@ class GateResult:
     #: detail. None when the checklist has no stop_latch entry or nothing ran.
     stop_latch: Optional[Dict[str, Any]] = None
     #: Where the checks ran: "local", or "<ssh host>/<container>" for a trial on
-    #: another machine (2026-10-14, the gate runs where the trial runs).
+    #: another machine (the gate runs where the trial runs).
     ran_on: str = "local"
 
     @property
@@ -220,13 +219,13 @@ class PreflightGate:
     mode: str = ""
     #: Checklist entries this trial adds (factor checks), set by with_extra().
     extra_entries: List[Dict[str, Any]] = field(default_factory=list)
-    #: Which entries run (2026-11-04): "" all of them (trials gate, older callers), "pre_launch"
+    #: Which entries run: "" all of them (trials gate, older callers), "pre_launch"
     #: only the machine entries marked ``"stage": "pre_launch"`` (before the stack starts),
     #: "t0" every other entry (the T-0 gate once the stack is up). Set by with_stage().
     stage: str = ""
     #: "sequential" or "concurrent" machine checks (run_preflight.py --concurrency).
     #: Empty leaves the choice to $TRIALS_PREFLIGHT_CONCURRENCY, the checklist's
-    #: "concurrency", then run_preflight.py's default (concurrent, 2026-10-13).
+    #: "concurrency", then run_preflight.py's default (concurrent).
     #: The verdict, the gate log and the metadata block do not depend on it.
     concurrency: str = ""
     #: The machine the trial runs on (a remote_exec_utils.RemoteTarget), set by
@@ -286,11 +285,11 @@ class PreflightGate:
                     project_root: Optional[Path] = None) -> "PreflightGate":
         """A copy of this gate that runs its checks where the trial runs.
 
-        Before 2026-10-14 the gate always ran on the runner's machine. A trial
-        started on the laptop with ``execution_host=orin`` was gated on the
-        laptop's processes, disk, network and stop latch (which robots.yaml
-        writes inside the rig's container), so a clean laptop passed the gate
-        of a dirty rig. With a target, the checklist is sent along with the
+        A gate that runs on the runner's machine checks the wrong one: a trial
+        started on the operator's computer with ``execution_host=robot`` would be
+        gated on that computer's processes, disk, network and stop latch (which
+        robots.yaml writes inside the rig's container), so a clean operator
+        computer would pass the gate of a dirty rig. With a target, the checklist is sent along with the
         command and ``run_preflight`` runs inside the target's container. A
         copy, like with_mode, so the host of one trial never leaks into the next.
         """
@@ -385,12 +384,11 @@ class PreflightGate:
                             duration_s=duration, n_checks=len(items),
                             factor_checks=factor_items, stop_latch=latch)
 
-        # What no override passes (2026-11-26, Alejandro's decision in the review before 0.1.1):
-        # a failed [HARD] item, the condition the checklist says a trial must never run under,
-        # and a factor check that did not pass, because the trial's declared level was then not
-        # confirmed. Before, the operator's override passed both and the trial counted, while
-        # the checklist template and the paper say a failed check never counts. The shadow mode
-        # of a `gate` factor (simulation only) still records and never blocks.
+        # What no override passes: a failed [HARD] item, the condition the checklist says a
+        # trial must never run under, and a factor check that did not pass, because the
+        # trial's declared level was then not confirmed. The checklist template says that a
+        # failed check never counts. The shadow mode of a `gate` factor (simulation only)
+        # still records and never blocks.
         hard = [i for i in items if i.get("result") in ("FAIL", "ERR") and i.get("hard")]
         unconfirmed = [f for f in factor_items if f.get("result") in ("FAIL", "ERR", "NOT RUN")]
         binding_failures = ([f"[HARD] {i['check']}" for i in hard]
@@ -712,7 +710,7 @@ def gate_log_record(*, experiment: str, campaign: Optional[str], trial_label: st
     if result.ran_on != "local":
         record["ran_on"] = result.ran_on
     if result.stop_latch is not None:
-        # The latch's measured age, for a GO as much as for a NO-GO (2026-10-12).
+        # The latch's measured age, for a GO as much as for a NO-GO.
         record["stop_latch"] = {k: result.stop_latch.get(k) for k in ("result", "age_s")}
     if result.factor_checks:
         # The declared level and what the rig measured, kept for a NO-GO too

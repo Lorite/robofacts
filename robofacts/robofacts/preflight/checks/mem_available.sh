@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The recording host has enough free memory at the time of the check.
 #
-# Born 2026-10-01: the laptop reached 29 of 30 GiB used with a load of 21 while it
-# streamed a camera, and that corrupted a latency run. A host that is swapping drops frames
+# Why: a recording host at 29 of 30 GiB used and a load of 21 while it streamed a
+# camera corrupted a latency run. A host that is swapping drops frames
 # and stamps late, and nothing else in the gate notices, because every stream still "flows".
 # Reads MemAvailable from /proc/meminfo. Inside a dev container that is the HOST's memory (the
 # kernel is shared), which is the number that matters here.

@@ -62,7 +62,7 @@ def read_messages(input_bag: Path, topics=None):
     Auto-detects storage plugin (MCAP or SQLite3) via detect_storage_id and
     deserialises each CDR-encoded message to its Python type.
 
-    ``topics`` (2026-09-11): an iterable of topic names, or a predicate on the
+    ``topics``: an iterable of topic names, or a predicate on the
     name, restricting the read to those topics at the STORAGE level. Without it
     every message of every topic is deserialised, images included; the three
     verify steps the runner runs after each flight each paid a full pass over a
@@ -129,9 +129,9 @@ def load_pose_samples(
     Messages of neither shape are silently skipped.
     """
     samples: List[PoseSample] = []
-    # Filter at the storage level (2026-10-13): without it every message of every topic was
-    # deserialized, images included, only to be skipped below, and a cohort run over heavy bags
-    # spent minutes per bag. The result is identical, since only `topic` was ever used.
+    # Filter at the storage level: without it every message of every topic is deserialized,
+    # images included, only to be skipped below, and a cohort run over heavy bags spends
+    # minutes per bag. The result is identical, since only `topic` was ever used.
     for msg_topic, msg in read_messages(bag_dir, topics=[topic]):
         if msg_topic != topic:
             continue

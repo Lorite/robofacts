@@ -1,4 +1,4 @@
-"""The "a trial is running here" marker (2026-10-22).
+"""The "a trial is running here" marker.
 
 While the runner executes a trial or a campaign (never a dry run), the file
 ``<experiments root>/.robofacts_trial_running.json`` exists. Tools that move
@@ -11,16 +11,16 @@ start time. A runner killed hard (``kill -9``, a power cut) leaves it behind,
 so a reader treats a marker older than :data:`STALE_AFTER_S` as stale, and the
 next run replaces it. Writing or removing it is never fatal to a trial.
 
-ONE RUN PER PROJECT (2026-11-25, review B2-2). Two runners started 1.5 s apart on one
-project recorded 8 trials for a campaign that wanted 4, and each recording held the other
-runner's lines. So a run that takes the marker first checks it: a live marker of another
-process refuses the run (:class:`RunRefused`). The check and the write happen under an
-``flock`` of the experiments root, so two runners started at the same moment cannot both
-pass it. A runner removes the marker only when the marker is its own.
+ONE RUN PER PROJECT. Two runners started 1.5 s apart on one project record 8 trials for a
+campaign that wants 4, and each recording holds the other runner's lines. So a run that
+takes the marker first checks it: a live marker of another process refuses the run
+(:class:`RunRefused`). The check and the write happen under an ``flock`` of the experiments
+root, so two runners started at the same moment cannot both pass it. A runner removes the
+marker only when the marker is its own.
 
-A RUNNER KILLED HARD (2026-11-25, review B2-3). ``kill -9`` during the action left the
-stack and the recorder running, a recording with data and no metadata, and no ledger line,
-and the next run said nothing. So the marker also records the process groups the run
+A RUNNER KILLED HARD. ``kill -9`` during the action leaves the stack and the recorder
+running, a recording with data and no metadata, and no ledger line, and without the marker
+the next run says nothing. So the marker also records the process groups the run
 started (:func:`note_group`) and the trial in progress (``trial``, noted by the runner).
 A new run that finds a marker of this machine whose process is gone refuses to start
 while one of those groups still has members, and prints the commands that stop them (it
@@ -28,14 +28,14 @@ never stops them itself: a process group number can belong to an unrelated progr
 then). When none is left, the runner's ``on_dead`` puts the dead run's trial on record,
 and the new run replaces the marker.
 
-A REUSED PID (2026-11-25, third review A3-4). After a container restart or a reboot, the pid
-of a killed runner can belong to another process, and ``os.kill(pid, 0)`` took that process
-for the runner: every run was refused until the marker was 12 hours old. So the marker also
+A REUSED PID. After a container restart or a reboot, the pid of a killed runner can belong
+to another process, and ``os.kill(pid, 0)`` alone takes that process for the runner: every
+run would be refused until the marker is 12 hours old. So the marker also
 records when its process started (``pid_start``: the boot id and field 22 of
 ``/proc/<pid>/stat``), and a pid that started at another time is another process. Where
-/proc is missing, only ``os.kill`` decides, as before.
+/proc is missing, only ``os.kill`` decides.
 
-Shell readers (the robotics repo's scripts/archive/upload_trials.sh)::
+Shell readers (an upload script, for example)::
 
     find <root> -maxdepth 1 -name .robofacts_trial_running.json -mmin -720
 """
@@ -83,7 +83,7 @@ def read(experiments_root: Path, *, now: Optional[float] = None) -> Optional[Dic
 
 
 def read_live(experiments_root: Path, *, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
-    """Like :func:`read`, and also None when the marker's runner is gone (2026-11-16).
+    """Like :func:`read`, and also None when the marker's runner is gone.
 
     A marker written on this machine whose process no longer exists is a leftover of a killed
     runner, even when it is younger than 12 hours. The stop must not follow such a marker. A
@@ -98,7 +98,7 @@ def read_live(experiments_root: Path, *, now: Optional[float] = None) -> Optiona
 
 def process_start(pid: int) -> Optional[str]:
     """When process ``pid`` started: the boot id and its start time in clock ticks after the
-    boot (field 22 of /proc/<pid>/stat), or None where /proc cannot tell (A3-4)."""
+    boot (field 22 of /proc/<pid>/stat), or None where /proc cannot tell."""
     try:
         stat = Path(f"/proc/{int(pid)}/stat").read_text(encoding="utf-8", errors="replace")
         boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="utf-8").strip()
@@ -109,7 +109,7 @@ def process_start(pid: int) -> Optional[str]:
 
 def _runner_gone(record: Dict[str, Any]) -> bool:
     """True when the runner of a marker of this machine no longer runs: its pid is gone, or
-    the pid now belongs to a process that started at another time (A3-4). False when the
+    the pid now belongs to a process that started at another time. False when the
     runner may still run, or when this cannot be told."""
     try:
         pid = int(record.get("pid"))
@@ -128,7 +128,7 @@ def _runner_gone(record: Dict[str, Any]) -> bool:
 
 
 def note(experiments_root: Path, **info: Any) -> None:
-    """Add or replace fields of the marker this process holds (2026-11-16).
+    """Add or replace fields of the marker this process holds.
 
     The runner notes each trial's ``execution_host``, the robots its experiment declares and
     whether it is a simulation, so a stop typed on this machine (``estop.sh``) reaches the
@@ -182,7 +182,7 @@ def group_alive(pgid: Any) -> bool:
 
 def note_group(experiments_root: Path, name: str, pgid: int) -> None:
     """Record a process group this run started (the stack, an aux launch, the recorder, the
-    action), so a run after a hard kill can tell that it still runs (2026-11-25). Groups
+    action), so a run after a hard kill can tell that it still runs. Groups
     that have ended are dropped on the way. A marker held by no block of this process is
     left alone. Never fatal to a trial."""
     root = Path(experiments_root)
@@ -202,7 +202,7 @@ def note_group(experiments_root: Path, name: str, pgid: int) -> None:
 
 def _own(record: Dict[str, Any]) -> bool:
     """True when ``record`` is the marker of this process. A marker that names this pid but
-    another start time is the marker of a killed runner that had the same pid (A3-4)."""
+    another start time is the marker of a killed runner that had the same pid."""
     if record.get("host") != socket.gethostname() or record.get("pid") != os.getpid():
         return False
     started = record.get("pid_start")
@@ -260,7 +260,7 @@ def _leftovers(root: Path, record: Dict[str, Any],
     lines += [f"  kill -INT -- -{group.get('pgid')}" for group, _ in survivors]
     lines.append("The runner does not stop them itself: a process group number can belong to "
                  "an unrelated program by now.")
-    # A run on another machine (third review of 2026-11-25): the groups here are its ssh
+    # A run on another machine: the groups here are its ssh
     # clients, and the kill above stops only them.
     from . import host_registry
     where = host_registry.run_host(root, record)
@@ -309,7 +309,7 @@ def _claim(root: Path, info: Dict[str, Any],
                 print(f"[runner] WARNING: the run marker {path} names pid {left.get('pid')} "
                       f"(started {left.get('started', '?')}), which no longer runs: that run "
                       f"was killed without its teardown. Its marker is replaced.")
-                # Only this machine's process groups were checked (third review of 2026-11-25).
+                # Only this machine's process groups were checked.
                 from . import host_registry
                 where = host_registry.run_host(root, left)
                 if where is not None:
@@ -338,8 +338,8 @@ def _claim(root: Path, info: Dict[str, Any],
 
 def _release(path: Path) -> None:
     """Remove the marker if it is still this process's own. A marker another run wrote in
-    the meantime stays: removing it told uploaders and the stop that no run was going on
-    while the other runner still flew (found 2026-11-25)."""
+    the meantime stays: removing it would tell uploaders and the stop that no run is going
+    on while the other runner still runs."""
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -367,7 +367,7 @@ def running(experiments_root: Path, *,
 
     The outermost block raises :class:`RunRefused` when another live run holds the
     marker, or when a killed run of this machine left process groups running
-    (2026-11-25). ``on_dead`` receives the marker of a killed run before it is replaced."""
+    ``on_dead`` receives the marker of a killed run before it is replaced."""
     root = Path(experiments_root)
     path = marker_path(root)
     if _depth.get(root, 0) == 0:

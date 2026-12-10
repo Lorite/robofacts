@@ -37,16 +37,16 @@ Checklist schema (backward compatible with the plain-string format)
   checklist (see "Concurrent machine checks" below). Without the field the
   check script's own classification decides (``PARALLEL_SAFE_CHECKS``).
 
-Concurrent machine checks (2026-10-13, SAC 2027 framework paper)
-----------------------------------------------------------------
+Concurrent machine checks
+-------------------------
 Most checks are read-only probes that wait on a measurement window (a 5 s or
-10 s topic rate), and until this change they ran one after another, so a
-hardware gate took about a minute (lab day 2026-10-07). In ``concurrent`` mode
+10 s topic rate), and one after another they make a hardware gate take about
+a minute. In ``concurrent`` mode
 (the default) consecutive entries that may run in parallel form one batch whose
 checks run together in a thread pool. An entry that may not runs alone, after
 every earlier entry has finished and before any later one starts, so it is
 also an ordering barrier (a flight-controller topic check that must start after the
-ground-truth window, 2026-10-01). ``sequential`` mode is the old loop. Both
+ground-truth window). ``sequential`` mode runs one check after another. Both
 modes print, return and report exactly the same lines in checklist order, so
 the gate log, the trial metadata's ``preflight`` block and the verdict do not
 depend on the mode. The operator confirmations still come after every machine
@@ -223,7 +223,7 @@ RC_PASS, RC_FAIL, RC_USAGE, RC_SKIP = 0, 1, 2, 3
 _PLACEHOLDER = re.compile(r"\$\{(\w+)\}")
 
 # --------------------------------------------------------------------------- #
-# Which checks may run concurrently (2026-10-13), decided per script from its code
+# Which checks may run concurrently, decided per script from its code
 # --------------------------------------------------------------------------- #
 CONCURRENCY_MODES = ("sequential", "concurrent")
 DEFAULT_CONCURRENCY = "concurrent"

@@ -13,20 +13,20 @@ months later meant reconstructing the bag list by memory. Every run here writes
 that selected it, and the command — the analysis-side counterpart of
 ``trial_metadata.json``.
 
-Bag selection comes from the Phase 1 index, so a cohort is expressed as factor
-values ("all the position_only figure8 trials on the rig") rather than a
+Bag selection comes from the trial index, so a cohort is expressed as factor
+values ("all the figure8 trials on the rig") rather than a
 hand-maintained list, and **only usable trials are fed in by default** — an
 aborted or contract-violating bag must not silently enter a mean.
 
 Analyses are declared in ``experiments/<name>/config/analyses.yaml``:
 
     analyses:
-      fiducial_vs_mocap:
-        describe: "Fiducial pose against mocap ground truth"
+      tracking_error:
+        describe: "Tracking error against the reference trajectory"
         per: bag                       # or: cohort (one run over all of them)
-        command: "python3 .../analyze_fiducial_vs_mocap_bag.py {bag} --output-dir {results}"
+        command: "python3 scripts/tracking_error.py {bag} --output-dir {results}"
 
-so adding an analysis is a config edit, and the UI (Phase 5) drives the same
+so adding an analysis is a config edit, and the web interface drives the same
 declarations rather than growing its own list.
 """
 
@@ -116,7 +116,7 @@ def select_bags(experiment: str, experiments_root: Optional[Path] = None,
     """Trials matching a factor filter, usable-only unless told otherwise.
 
     Feeding an aborted or contract-violating bag into a mean is exactly the
-    quiet corruption the Phase 1 three-state split exists to prevent, so the
+    quiet corruption the index's three-state split exists to prevent, so the
     caller has to ask for it explicitly.
     """
     allowed = {"usable"}

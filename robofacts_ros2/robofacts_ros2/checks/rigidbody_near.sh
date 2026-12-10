@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # The rigid body is within max_m of a given point, measured seconds before the
-# robot arms. Born 2026-10-29 for the gamepad teleoperation of a drone on an
+# robot arms. It was written for the gamepad teleoperation of a drone on an
 # external pose: a teleop node (cmd_vel_world) integrates the
 # stick velocities from its `initial_position` parameter, with no feedback of
 # where the drone really is, so the first setpoint after takeoff drags the drone
 # from wherever it took off to that point. A pad 1.2 m from the configured point
-# is a 1.2 m dash at 0.5 m above the floor, over whatever stands there (the first
-# scripted hover of 2026-10-29 did exactly this toward the origin, over a robot).
+# is a 1.2 m dash at 0.5 m above the floor, over whatever stands there (a scripted
+# hover did exactly this toward the origin, over a robot, 2026-10-29).
 #
 # The point comes either from the checklist (x=, y=) or, better, from the live
 # node that will use it (node=/teleop reads <param_prefix>.x and .y with
@@ -49,8 +49,8 @@ if [ -n "$NODE" ]; then
 fi
 
 # The program goes in with -c, not as `python3 - <<EOF`: a heredoc REPLACES stdin, so the echo
-# piped into it never arrived and the check said "no sample" for every pose (found on the
-# Orin 2026-11-10, the drone 1 cm from the origin).
+# piped into it never arrived and the check said "no sample" for every pose (found
+# 2026-11-10, with the drone 1 cm from the origin).
 PY_NEAR="$(cat <<'PYEOF'
 import math
 import sys

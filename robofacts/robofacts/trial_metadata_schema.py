@@ -71,7 +71,7 @@ class Schema:
 
     @property
     def factors(self) -> List[str]:
-        """Fields the coverage grid may group by (phase 1)."""
+        """Fields the coverage grid may group by."""
         return sorted(n for n, f in self.fields.items() if f.factor)
 
 
@@ -80,8 +80,8 @@ class Schema:
 # --------------------------------------------------------------------------- #
 #: Parsed schema files by (path, mtime, size). ``trial_index.load_trials`` validates
 #: every trial against its experiment's schema, and parsing the YAML again for each
-#: one made the index of a 128-trial experiment take 6 s (2026-10-16: the web
-#: UI's trials table). A changed file has a new mtime, so an edit is never missed.
+#: one would make the index of a 128-trial experiment take 6 s. A changed file has a
+#: new mtime, so an edit is never missed.
 _PARSED: Dict[tuple, Dict[str, "FieldSpec"]] = {}
 
 
@@ -214,12 +214,12 @@ def audit(experiments_root: Path, experiment: Optional[str] = None) -> Dict[str,
     """Validate every recorded trial. Returns {trial directory: problems}.
 
     The trials are the ones ``trial_index.load_trials`` reads, so this audit and the index,
-    the plan and the records judge the same set (2026-11-25). Before, it read only the full
-    recordings: on a laptop that holds only the slim copies (the view load_trials documents)
-    the index counted the trials and this audit said "No recorded trials found". A slim copy
-    is audited when its full recording is not here, as load_trials reads it. Each trial is
-    validated as the runner wrote it (corrections are not applied), and a metadata file that
-    cannot be read is reported as before.
+    the plan and the records judge the same set. An audit of only the full recordings would
+    fail on a machine that holds only the slim copies (the view load_trials documents): the
+    index would count the trials and this audit would say "No recorded trials found". A slim
+    copy is audited when its full recording is not here, as load_trials reads it. Each trial
+    is validated as the runner wrote it (corrections are not applied), and a metadata file
+    that cannot be read is reported.
     """
     from . import backend
     from . import trial_index as ti

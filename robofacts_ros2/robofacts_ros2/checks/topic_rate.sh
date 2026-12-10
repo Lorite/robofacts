@@ -9,14 +9,14 @@
 # appear_s=<n> (default 0) waits up to n seconds for the topic to be advertised AND for
 # its first message, then measures the rate over window_s. For a source that starts
 # sending only once it is ready: a visual-inertial estimator creates its odometry topic at its start but
-# publishes only after its initializer fired, here on the operator's lift about 20 s
+# publishes only after its initializer fired, for example on the operator's lift about 20 s
 # later (2026-11-04: "not advertised" before the node was up, then
-# "0 Hz over 5 s" before the lift, then 66 Hz once initialized). 0 keeps the old semantics.
+# "0 Hz over 5 s" before the lift, then 66 Hz once initialized). 0 does not wait.
 #
 # required=false turns "topic not advertised" into SKIP instead of FAIL, for
 # checks that only apply to some experiments.
 #
-# max_hz (optional, 2026-10-14) requires the rate to stay BELOW it. A rate can
+# max_hz (optional) requires the rate to stay BELOW it. A rate can
 # identify a configuration the rig cannot read any other way: a camera's
 # JPEG build streams decoded frames at 8.0 to 8.2 fps on the same topic
 # as the raw build at 10.2 to 11 fps, so a `stream_format` factor checks
@@ -34,7 +34,7 @@ WINDOW="$(pf_arg window_s 10)"
 REQUIRED="$(pf_arg required true)"
 APPEAR="$(pf_arg appear_s 0)"
 
-# Wait for the topic to appear, at most APPEAR seconds (0: ask once, as before).
+# Wait for the topic to appear, at most APPEAR seconds (0: ask once).
 appear_deadline=$(( $(date +%s) + ${APPEAR%.*} ))
 until pf_topic_exists "$TOPIC"; do
     [ "$(date +%s)" -ge "$appear_deadline" ] && break

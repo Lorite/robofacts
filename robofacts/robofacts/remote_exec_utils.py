@@ -6,9 +6,9 @@ Pass a `RemoteTarget` to wrap each command as
     ssh -tt <opts> <host> docker exec -i <container> zsh -c \
         'source <ros_setup> && source <ws_setup> && cd <workspace> && exec <argv>'
 
-The workspace bind-mount path is assumed identical on laptop and Jetson dev
-containers, so every Path passed to the wrapped command resolves the same on
-both sides — only the command needs wrapping, plus a final rsync to pull bag
+The workspace bind-mount path is assumed identical in the local and the remote
+container, so every Path passed to the wrapped command resolves the same on
+both sides. Only the command needs wrapping, plus a final rsync to pull bag
 files back.
 """
 
@@ -47,7 +47,7 @@ class RemoteTarget:
         '-x',
     ))
     #: Further files to source after ros_setup and ws_setup, such as an overlay
-    #: workspace beside the project's own (an estimator in ~/ov_ws, 2026-10-14).
+    #: workspace beside the project's own (for example a separately built estimator).
     env_setup: tuple[str, ...] = ()
 
 
@@ -98,7 +98,7 @@ def _source_chain(files: Iterable[str]) -> str:
 
 
 def wrap_command(cmd: list[str], target: RemoteTarget) -> list[str]:
-    """Build the local argv that runs `cmd` inside the Jetson container."""
+    """Build the local argv that runs `cmd` inside the remote host's container."""
     inner = (
         _source_chain((target.ros_setup, target.ws_setup, *target.env_setup))
         + f'cd {shlex.quote(str(target.workspace))} && '
@@ -115,10 +115,10 @@ def local_setup_command(cmd: list[str], files: Iterable[str], shell: str = 'zsh'
     """The argv that runs `cmd` on THIS machine after sourcing `files`.
 
     For a runner that executes locally although the host spec names setup
-    files: the rig cockpit runs the runner inside the rig's own container,
-    where the ssh+docker wrapper (and with it the host's ros_setup, ws_setup
-    and env_setup) is skipped. Without this, an overlay workspace declared
-    for the host was sourced only when the trial ran remotely (2026-10-14).
+    files: a runner started inside the robot computer's own container skips
+    the ssh+docker wrapper (and with it the host's ros_setup, ws_setup and
+    env_setup). Without this, an overlay workspace declared for the host
+    would be sourced only when the trial runs remotely.
     ``exec`` keeps the command's own argv, so the process-group stop and the
     pkill patterns see the same process as before.
     """
@@ -138,11 +138,11 @@ def start_background(
 ) -> subprocess.Popen:
     """Start a long-running process, mirroring its output through this process.
 
-    The stack, the aux launches and the recorder used to inherit stdout
-    directly, which put their output on the terminal of whoever started the
-    runner and NOWHERE else — so the web UI showed a handful of runner prints
-    while the interesting half (launch errors, node warnings) was visible
-    only to a terminal nobody was watching.
+    If the stack, the aux launches and the recorder inherited stdout directly,
+    their output would reach the terminal of whoever started the runner and
+    NOWHERE else. The web UI would then show a handful of runner prints while
+    the interesting half (launch errors, node warnings) went only to a
+    terminal nobody was watching.
 
     Piping means someone MUST drain the pipe or the child blocks once the OS
     buffer fills, so each process gets a daemon pump thread that re-prints its
@@ -150,13 +150,12 @@ def start_background(
     redirection (the UI's log tee) as well. Lines are labelled so a reader can
     tell the stack from the recorder.
 
-    ``quiet_sink`` (2026-08-11, the cockpit-readability request): a writable
-    file object that receives the tagged lines INSTEAD of ``print``. With the
-    runner's stdout tee'd into the run log, every child line used to reach the
-    operator terminal too, drowning the campaign narrative (gate verdicts,
-    trial status, dwell countdown) in `[stack]` noise and making the cockpit's
-    runner pane a duplicate of its log pane. Passing the run-log file here
-    keeps the log complete while the terminal keeps only the narrative.
+    ``quiet_sink``: a writable file object that receives the tagged lines
+    INSTEAD of ``print``. With the runner's stdout tee'd into the run log,
+    every child line would also reach the operator's terminal and bury the
+    campaign narrative (gate verdicts, trial status, dwell countdown) in
+    `[stack]` noise. Passing the run-log file here keeps the log complete
+    while the terminal keeps only the narrative.
     """
     if target is None:
         proc = subprocess.Popen(cmd, cwd=str(cwd), preexec_fn=os.setsid,
@@ -195,8 +194,8 @@ _OWN_GROUP: set = set()
 
 #: How long an interrupted action may take to end (a flight lands) before the runner sends
 #: SIGTERM, then SIGKILL. The same bound as an exploration's stop. No other signal reaches the
-#: action before it: an action that lands in its Ctrl-C handler keeps the whole bound (until
-#: the second review of 2026-11-25, SIGTERM followed after 5 s and cut such a landing short).
+#: action before it: an action that lands in its Ctrl-C handler keeps the whole bound (a
+#: SIGTERM after a few seconds would cut such a landing short).
 LAND_WAIT_S = 90.0
 #: How long a process may take to end after SIGTERM before it gets SIGKILL.
 TERM_GRACE_S = 5.0
@@ -206,8 +205,8 @@ _HOLDS: list = []
 #: A stop that found no action and no manual window to end: it arrived while the trial was
 #: still in its settle time, its gate or its pose pause. The runner takes it before it starts
 #: the recorder, the action and the manual window (take_pending_stop), and run_plan clears it
-#: when an executed run starts. Before the third review of 2026-11-25 such a stop was lost:
-#: the recorder started, the action flew, and the trial was written as complete.
+#: when an executed run starts. Without it such a stop is lost: the recorder starts, the
+#: action runs, and the trial is written as complete.
 _STOP_PENDING = threading.Event()
 #: Held while a stop looks for something to end, and while an action or a manual window
 #: registers: a stop that arrives in between is then either seen by the stop or taken by
@@ -228,12 +227,12 @@ class RunnerSignal(KeyboardInterrupt):
 class _HangupTolerant:
     """A standard stream whose writes never raise once its terminal is gone.
 
-    After a hangup (the terminal closed) every write to it fails with EIO. Before the second
-    review of 2026-11-25 an unguarded print then broke the interrupt path: the forwarded
-    stop raised before the runner waited for the landing, each teardown step raised before
-    it signalled its process, and the "teardown done" line raised out of the finally, so the
-    stack and the recorder ran on and the trial got no metadata. The first failed write marks
-    the stream gone, and later writes are dropped. The run log (a separate file) keeps them.
+    After a hangup (the terminal closed) every write to it fails with EIO. An unguarded print
+    then breaks the interrupt path: the forwarded stop raises before the runner waits for the
+    landing, each teardown step raises before it signals its process, and the "teardown done"
+    line raises out of the finally, so the stack and the recorder run on and the trial gets
+    no metadata. The first failed write marks the stream gone, and later writes are dropped.
+    The run log (a separate file) keeps them.
     """
 
     def __init__(self, stream):
@@ -299,8 +298,8 @@ def raise_runner_signal(signum: int, frame=None) -> None:
 @contextlib.contextmanager
 def stop_signals_interrupt() -> Iterator[None]:
     """While the block runs, SIGTERM and SIGHUP raise RunnerSignal, a KeyboardInterrupt.
-    Before 2026-11-25 they ended the runner at once: the stack and the recorder, each in
-    its own session, ran on, and the trial got no metadata and no ledger line. A closed
+    Their default action ends the runner at once: the stack and the recorder, each in its
+    own session, run on, and the trial gets no metadata and no ledger line. A closed
     terminal sends SIGHUP, a service manager or another program SIGTERM."""
     if threading.current_thread() is not threading.main_thread():
         yield
@@ -317,7 +316,7 @@ def stop_signals_interrupt() -> Iterator[None]:
 def _restore_handlers(old: dict) -> None:
     """Put the handlers back with the stop signals blocked, so a signal that arrives in the
     middle cannot leave some of them on a handler whose block has ended (a Ctrl-C there
-    left SIGTERM and SIGHUP on a dead hold, second review of 2026-11-25). A signal that
+    could leave SIGTERM and SIGHUP on a dead hold). A signal that
     arrived meanwhile is delivered to the restored handler when they are unblocked."""
     blocked = signal.pthread_sigmask(signal.SIG_BLOCK, set(old))
     try:
@@ -331,8 +330,8 @@ def _restore_handlers(old: dict) -> None:
 def interrupts_held(what: str) -> Iterator[list]:
     """Ctrl-C, SIGTERM and SIGHUP wait while the block runs, and the list yielded collects
     them: the caller raises the first one afterwards (see deferred_interrupt). Used for the
-    teardown and the writing of an interrupted trial, which a second Ctrl-C cut short
-    before 2026-11-25 (the stack stayed up after the runner exited)."""
+    teardown and the writing of an interrupted trial, which a second Ctrl-C must not cut
+    short (the stack would stay up after the runner exits)."""
     pending: list = []
     if threading.current_thread() is not threading.main_thread():
         yield pending
@@ -385,8 +384,8 @@ def _group_alive(pgid: int) -> bool:
 def _running(proc: subprocess.Popen) -> bool:
     """The process runs, or, for an action that leads its own group, any process of that
     group runs: a wrapper that started the flight in the background and exited still has a
-    flight to stop (found by the second review of 2026-11-25: the stop and the action timeout
-    looked only at the wrapper and missed the flight)."""
+    flight to stop (a stop or an action timeout that looks only at the wrapper misses the
+    flight)."""
     return proc.poll() is None or (proc.pid in _OWN_GROUP and _group_alive(proc.pid))
 
 
@@ -415,7 +414,7 @@ def terminate_current_foreground(note_pending: bool = True) -> bool:
     would truncate the recording, the failure the teardown order exists to
     avoid. A local action leads its own process group, and the whole group gets
     the signal: a wrapper (a shell script, a launcher) does not pass SIGTERM on
-    to the flight it started (found 2026-11-25), and a flight it started in the
+    to the flight it started, and a flight it started in the
     background outlives the wrapper. A manual window (see hold_window) ends too.
     """
     with _STOP_LOCK:
@@ -440,8 +439,8 @@ def end_current_action(reason: BaseException) -> bool:
     it (see _end_interrupted: the signal, the wait for the landing, then SIGTERM and SIGKILL),
     and end a manual window. Returns True if there was one. The web interface calls it when
     its server is stopped with Ctrl-C: the worker thread that runs the trial gets no signal,
-    and before the second review of 2026-11-25 the server exited with the action still
-    flying. When nothing runs yet (the settle time, the gate), the stop is noted for the
+    so without this call the server would exit with the action still running. When nothing
+    runs yet (the settle time, the gate), the stop is noted for the
     trial in progress like the web interface's stop (see _STOP_PENDING).
 
     A second interrupt while it waits for the landing kills the action at once and is raised
@@ -463,10 +462,9 @@ def end_current_action(reason: BaseException) -> bool:
 def hold_window(seconds: float) -> bool:
     """Wait ``seconds`` while the stack stays up (the manual window of a trial whose action
     step is disabled). Returns True when a stop (terminate_current_foreground) ended the
-    window early. A Ctrl-C interrupts the wait as before. Before the second review of
-    2026-11-25 the window was a plain sleep: the web interface's stop did not end it, and the
-    trial was written as a complete one. A stop that arrived just before the window started
-    (see _STOP_PENDING) ends it at once."""
+    window early. A Ctrl-C interrupts the wait. The window is not a plain sleep, because the
+    web interface's stop must end it and the trial must not be written as a complete one. A
+    stop that arrived just before the window started (see _STOP_PENDING) ends it at once."""
     event = threading.Event()
     with _STOP_LOCK:
         if _STOP_PENDING.is_set():
@@ -510,14 +508,14 @@ def _end_interrupted(proc: subprocess.Popen, exc: BaseException, *, action: bool
 
     The signals go to the action's process group as long as any member lives, also after
     the group leader has exited: a wrapper that starts the flight in the background and
-    exits leaves the flight in the group (second review of 2026-11-25).
+    exits leaves the flight in the group.
 
     ``signalled``: the group already got its stop (terminate_current_foreground), so the
     first signal is not sent again: a second SIGTERM can restart a landing.
 
     Returns the second interrupt when one cut the wait short (the action was killed then),
-    else None, so a caller that waits on its own afterwards can stop waiting too (third
-    review of 2026-11-25: the web interface consumed it here and then waited up to 210 s)."""
+    else None, so a caller that waits on its own afterwards can stop waiting too (otherwise
+    the web interface would consume it here and then wait up to 210 s)."""
     if not _running(proc):
         return None
     # A Ctrl-C goes on as SIGINT, which the action got from the terminal before it led its own
@@ -577,12 +575,11 @@ def _end_stopped_leftovers(proc: subprocess.Popen) -> None:
 def _report_leftovers(proc: subprocess.Popen, rc: int) -> None:
     """The action ended on its own and left processes in its group: only a warning.
 
-    Until the third review of 2026-11-25 they were stopped and the trial failed. But a
-    process the action leaves on purpose is not a flight: a middleware's command-line tools
+    A process the action leaves on purpose is not a flight: a middleware's command-line tools
     can start a shared daemon on first use, without a new session, so the daemon stays in
-    the caller's process group. Every trial whose action asked such a tool a question
-    failed, and the shared daemon was killed. An action that must not leave a flight behind
-    waits for it before it exits.
+    the caller's process group. If such leftovers were stopped and failed the trial, every
+    trial whose action asked such a tool a question would fail, and the shared daemon would
+    be killed. An action that must not leave a flight behind waits for it before it exits.
     """
     members = _group_members(proc.pid)
     print(f"[runner] WARNING the action exited (rc={rc}) and left {len(members) or 'some'} "
@@ -609,7 +606,7 @@ def _run_streamed(cmd: list[str], target: RemoteTarget | None, *, cwd: Path, che
                 raise subprocess.CalledProcessError(-signal.SIGTERM, final, output=line)
             return subprocess.CompletedProcess(final, -signal.SIGTERM, stdout=line, stderr="")
         # errors="replace": one byte that is not UTF-8 in the output must not end the
-        # reading and abandon a running action (found 2026-11-25).
+        # reading and abandon a running action.
         proc = subprocess.Popen(final, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors="replace", bufsize=1, **kwargs)
         if own_group:
@@ -659,10 +656,10 @@ def run_foreground(
 
     Streaming matters because the action is a flight: an operator watching the
     terminal must see it as it happens, not in one dump at the end. Capturing
-    matters because whoever is watching the *web UI* only ever saw a return
-    code: when the trajectory script rejected its arguments (2026-07-29) the
-    message existed solely in the terminal, so the UI reported a trial that
-    never flew as a successful one.
+    matters because whoever is watching the *web UI* would otherwise see only
+    a return code: when an action script rejects its arguments, the message
+    exists solely in the terminal, and the UI reports a trial whose action
+    never ran as a successful one.
     """
     return _run_streamed(cmd, target, cwd=cwd, check=check, action=False)
 
@@ -699,7 +696,7 @@ def remote_sh(target: RemoteTarget, script: str,
                           capture_output=True, text=True, timeout=timeout)
 
 
-#: Pre-2026-08-04 name, kept so nothing that reached for the private helper breaks.
+#: The older name, kept so nothing that reached for the private helper breaks.
 _remote_sh = remote_sh
 
 
@@ -708,15 +705,15 @@ def write_trial_file(target: RemoteTarget | None, path: Path, content: str) -> N
 
     A remote trial records its bag on the rig, so its metadata belongs there
     too. Writing it next to the *runner* instead leaves a metadata-only
-    directory on the laptop that is indistinguishable from a finished trial —
-    which is exactly how a remote run that recorded nothing at all once
-    reported itself as satisfied coverage.
+    directory on the runner's computer that is indistinguishable from a
+    finished trial, so a remote run that recorded nothing at all would report
+    itself as satisfied coverage.
 
-    The file is written whole or not at all (2026-11-25, review B2-5): into a temporary
-    file in the same directory, then renamed over the final name, on the rig in the
-    shell as well. A disk that filled during the write used to leave a 0-byte
-    trial_metadata.json, which hid the trial from the index and kept the runner from
-    ever repairing it. A failed write raises and leaves no file.
+    The file is written whole or not at all: into a temporary file in the same
+    directory, then renamed over the final name, on the rig in the shell as
+    well. A disk that fills during a plain write leaves a 0-byte
+    trial_metadata.json, which hides the trial from the index and keeps the
+    runner from ever repairing it. A failed write raises and leaves no file.
     """
     if target is None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -895,11 +892,10 @@ def _stop_group_survivors(pgid: int, name: str, after: str, t0: float,
                           t_term: float, t_kill: float) -> None:
     """The leader has exited. Report the stop truthfully and finish the group.
 
-    2026-10-13 (adoption test of the SAC 2027 framework paper): the run log said
-    "stopped gracefully rc=0 in 5.1 s" while the real ``gz sim`` server, a member
-    of the same process group, survived the SIGINT as an orphan, because only
-    the group leader was awaited. A process that left the group (setsid) is
-    not seen here.
+    Awaiting only the group leader can report "stopped gracefully rc=0" while
+    another member of the same process group (a real ``gz sim`` server behind
+    its launcher, for example) survives the SIGINT as an orphan. A process that
+    left the group (setsid) is not seen here.
     """
     survivors = _await_group(pgid, t_term)
     if not survivors:
@@ -933,9 +929,8 @@ def _process_group(proc: subprocess.Popen) -> int:
     Every process that start_background starts leads its own group (setsid), so its pid is the
     group id. os.getpgid asks the kernel only while the process is not yet reaped: after
     that it raises ProcessLookupError, and the pid may already belong to another process
-    (third review of 2026-11-25: the stop of a stack whose ssh client had died and been
-    polled raised there, and the remote pkill that should have reached the launch in the
-    container never left)."""
+    (the stop of a stack whose ssh client has died and been polled would raise there, and
+    the remote pkill that should reach the launch in the container would never leave)."""
     if proc.poll() is None:
         try:
             return os.getpgid(proc.pid)
@@ -983,10 +978,10 @@ def stop_remote_process(
     The remote pkill leaves before anything touches the local group, and a local client that
     has already exited (an ssh connection lost with the Wi-Fi) does not stop the stop: the
     remote processes still get their signal, and the report says that their end could not
-    be watched (third review of 2026-11-25).
+    be watched.
     """
     t_int, t_term, t_kill = timeouts
-    _t0 = time.monotonic()   # 2026-09-11: report how long each stop took (post-flight profiling)
+    _t0 = time.monotonic()   # report how long each stop took (post-trial profiling)
     if workspace is None and target is not None:
         workspace = target.workspace
     extra = _launch_file_pattern(proc)

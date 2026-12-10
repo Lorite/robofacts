@@ -22,10 +22,10 @@ CACHE_S="$(pf_arg cache_s 20)"
 # ONE CAPTURE, MANY BODIES (2026-08-19). A checklist gates several rigid bodies
 # on the same topic, and `name=` only feeds a grep AFTER the capture - it never
 # changes what is captured. So the per-body entries were running the IDENTICAL
-# `ros2 topic echo` two or three times over, and on this rig only the FIRST one
-# ever returns data:
+# `ros2 topic echo` two or three times over, and on one rig only the FIRST one
+# ever returned data:
 #
-#   PASS rigidbody_continuity: 'cfb1_bare' present in 327/327 frames
+#   PASS rigidbody_continuity: 'robot1' present in 327/327 frames
 #   FAIL rigidbody_continuity: only 0 then 0 frames across TWO attempts
 #   FAIL rigidbody_continuity: only 0 then 0 frames across TWO attempts
 #
@@ -35,8 +35,8 @@ CACHE_S="$(pf_arg cache_s 20)"
 # is systematic rather than a lost race - something about the first echo's
 # teardown stops the next one attaching within the window.
 #
-# Rather than keep diagnosing DDS teardown on a lab day, take the redundancy
-# out: capture once per topic and let the sibling checks read the SAME frames.
+# Rather than depend on the DDS teardown, the check takes the redundancy out:
+# it captures once per topic and lets the sibling checks read the SAME frames.
 # That is also the more correct measurement - three bodies judged against three
 # different captures can disagree about one stream, which is incoherent, and
 # judging them on identical frames makes the percentages directly comparable.

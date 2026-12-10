@@ -1,7 +1,7 @@
-"""Spoken reasons for a gate NO-GO (2026-11-04).
+"""Spoken reasons for a gate NO-GO.
 
-The operator in the flight volume cannot read the screen, and the voice said only "The gate says
-no go", so every block sent them to the laptop. On a NO-GO (pre-launch or T-0) the runner now
+The operator in the flight volume cannot read the screen, and a voice that says only "The gate
+says no go" sends them to the screen for every block. On a NO-GO (pre-launch or T-0) the runner
 speaks at most three failed checks in short plain sentences:
 
 1. the checklist entry's own ``"speak"`` text, when it has one (``{detail}`` is filled in);

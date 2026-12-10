@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The drone is in a state where it CAN fly — not locked, not tumbled, armable.
 #
-# Born 2026-07-29, from a trial that recorded 48 s of a drone sitting on the
+# Why this exists (2026-07-29): a trial recorded 48 s of a drone sitting on the
 # ground while the runner reported "flew and recorded". The E-STOP button had
 # been pressed earlier in the session; `/all/emergency` sets the firmware
 # supervisor's LOCKED state, which persists until the drone is POWER-CYCLED,

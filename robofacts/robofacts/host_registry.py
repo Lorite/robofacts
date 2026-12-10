@@ -1,10 +1,9 @@
-"""One host registry for every experiment, ``common/config/hosts.yaml`` (2026-11-16).
+"""One host registry for every experiment, ``common/config/hosts.yaml``.
 
-Why. Before this file, every experiment's ``config/runner.yaml`` carried a full copy of each
-host spec (ssh alias, container, container hostname, shell). In the first lab that used the
-framework, 18 runner.yaml files held such copies on 2026-11-16, and they had drifted: one level
-used three different ssh aliases, and two of them did not reach the robot computer on the lab's
-own network. A copy that drifts aims a trial at the wrong machine, and nothing notices.
+Why. Without this file, every experiment's ``config/runner.yaml`` carries a full copy of each
+host spec (ssh alias, container, container hostname, shell). Such copies drift: one level ends
+up with several ssh aliases, and some of them do not reach the robot computer. A copy that
+drifts aims a trial at the wrong machine, and nothing notices.
 
 How. ``hosts.yaml`` declares the full spec of each host level once::
 
@@ -14,7 +13,7 @@ How. ``hosts.yaml`` declares the full spec of each host level once::
       laptop: {local: true}
       robot:
         host: my-robot-host         # an ssh alias
-        container: ros2_humble_dev
+        container: robot_dev
         container_hostname: robot-dev
         shell: zsh
 
@@ -29,8 +28,8 @@ registry's spec with those keys replaced, so only what differs is written::
 
 The environment variable ``RIG_HOST`` replaces the ssh alias of the ``rig`` level for one
 session, for example when the robot computer is reached through a VPN name instead of its name
-on the lab network. A level the registry does not know is used as written, so a project without
-``hosts.yaml`` works as before.
+on the local network. A level the registry does not know is used as written, so a project without
+``hosts.yaml`` needs none.
 """
 
 from __future__ import annotations
@@ -134,7 +133,7 @@ class StopTarget:
     #: Why this target, in words, for ``estop.sh --list`` and the stop output.
     source: str
     #: The hostname INSIDE the target's container, when the registry knows it. A stop typed
-    #: inside a container runs directly only when this matches (2026-11-17).
+    #: inside a container runs directly only when this matches.
     container_hostname: str = ""
 
     def runs_directly_here(self, *, in_container: Optional[bool] = None,
@@ -142,9 +141,10 @@ class StopTarget:
         """True when a stop for this target, typed here, runs in the current container.
 
         Inside a container, the command runs directly only when this container IS the target's
-        container: its hostname matches ``container_hostname``. Before 2026-11-17 any container
-        counted, so a stop typed in the laptop's container for a stack on the robot computer
-        stayed on the laptop. A target without ``container_hostname`` keeps the old rule.
+        container: its hostname matches ``container_hostname``. If any container counted, a stop
+        typed in the operator computer's container for a stack on the robot computer would stay
+        on the operator's computer. A target without ``container_hostname`` keeps that simpler
+        rule: any container counts.
         """
         if not self.container:
             return False
@@ -259,8 +259,7 @@ def robot_targets(robots_config: Path, robots: Mapping[str, Any], *,
 def run_host(experiments_root: Path, record: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     """Where the run of a run marker ran its stack and its recorder, when that is another
     machine than the runner's: ``{"level", "host", "container", "shell", "workspace",
-    "backend"}``, or None when they ran on the runner's machine or nothing tells (third review
-    of 2026-11-25).
+    "backend"}``, or None when they ran on the runner's machine or nothing tells.
 
     The trial in progress names its ssh host (``trial.remote``). Otherwise the marker's
     ``execution_host`` level is resolved as the runner resolves it: the experiment's

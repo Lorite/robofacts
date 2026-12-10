@@ -84,7 +84,7 @@ def record(out: Path, sources: List[str], poll_s: float = 0.2) -> int:
     manifest = {"started": started, "stopped": _now(),
                 "sources": [{"source": s, "file": f"{DATA_DIR}/{names[s]}", "bytes": counts[s]}
                             for s in sources]}
-    # Whole or not at all (2026-11-25): a manifest cut by a full disk would mark a recording
+    # Whole or not at all: a manifest cut by a full disk would mark a recording
     # finalized that is not.
     tmp = out / f"{MANIFEST}.tmp"
     try:

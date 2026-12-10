@@ -97,13 +97,13 @@ fi
 ROBOT="${ARGS[0]}"
 ACTION="${ARGS[1]}"
 
-# Write the action's record to stdout: six fields, each ended by a NUL byte (2026-11-25, the
-# reader of estop.sh): kind (ACTION or ERROR), host, container, shell, command, and the hostname
+# Write the action's record to stdout: six fields, each ended by a NUL byte (as the reader of
+# estop.sh does): kind (ACTION or ERROR), host, container, shell, command, and the hostname
 # inside the target's container ("-" when unknown). An ERROR record carries its message in the
-# second field. Before 2026-11-25 the record was one TAB-separated line read with
-# `IFS=$'\t' read`: a multi-line action ran only its first line, and its container_hostname was
-# lost with the rest of the line, so inside any container the action ran right there, in a twin
-# of the robot's container. An action written as a plain string crashed the reader.
+# second field. One TAB-separated line read with `IFS=$'\t' read` would break: a multi-line
+# action would run only its first line, and its container_hostname would be lost with the rest
+# of the line, so inside any container the action would run right there, in a twin of the
+# robot's container. An action written as a plain string would crash the reader.
 read_action() {
     python3 - "$CONFIG" "$ROBOT" "$ACTION" "$HOST_LEVEL" "$PKG_PARENT" <<'PY'
 import sys, yaml
@@ -198,7 +198,7 @@ HOST="${REC[1]}" CONTAINER="${REC[2]}" SHELL_BIN="${REC[3]}" COMMAND="${REC[4]}"
 
 wrapped="$COMMAND"
 [ "$CONTAINER" = "-" ] && CONTAINER=""
-# Already inside the target's own container (2026-11-17, the rule of estop.sh): run the
+# Already inside the target's own container (the rule of estop.sh): run the
 # command directly, there is no docker CLI in here. Inside another container, ssh as usual.
 DOCKERENV="${TRIALS_DOCKERENV:-/.dockerenv}"
 if [ -n "$CONTAINER" ] && [ -f "$DOCKERENV" ] \

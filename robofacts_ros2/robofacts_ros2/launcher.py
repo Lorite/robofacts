@@ -47,13 +47,10 @@ class Ros2Launcher:
             # malformed token — so omitting the argument is the only thing an empty
             # value CAN mean, and it lands on the launch file's own default.
             #
-            # Found 2026-08-14, lab day 5: `pose_source: mocap` sets
-            # `observer_pose_topic_override: ""` (added with the Exp 3 Part A wiring
-            # in 6e06c10db9 and first RUN today), which blocked the T-0 gate with
-            # three failures that all read like dead hardware — no robot driver node,
-            # no /mocap/drone_pose, no mocap frames — because the stack never
-            # started at all. The declared default for that argument is likewise "",
-            # so dropping it is behaviour-preserving.
+            # Found 2026-08-14: a factor level that set a launch argument to ""
+            # blocked the T-0 gate with three failures that all read like dead
+            # hardware (no robot driver node, no pose topic, no mocap frames),
+            # because the stack never started at all.
             if value == "":
                 continue
             cmd.append(f"{name}:={value}")

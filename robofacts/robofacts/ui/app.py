@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Experiments control surface — the web UI (phase 5, redrawn from scratch).
+"""Experiments control surface: the web UI.
 
 Pick a combination, see how many bags it already has, run it, watch it, and open
-the result — from the laptop browser, while the trial runs wherever it runs.
+the result, from a browser, while the trial runs wherever it runs.
 
 One information architecture on every page: an experiment, its campaigns
 (each one a plan: wanted, covered, still missing, the gate's verdicts) and its
@@ -19,18 +19,18 @@ Deliberate design constraints
   cannot, that is a bug: batch runs, CI and agent-driven work must keep working
   when the browser is closed.
 * **Localhost by default.** Bound to 127.0.0.1 and reached over an SSH tunnel,
-  which works on the lab LAN with no internet and no VPN, and is
+  which works on a local network with no internet and no VPN, and is
   authenticated and encrypted by SSH before the password is even seen.
 * **The password is defence-in-depth, not the control.** This UI can start a
   flight, so it never binds 0.0.0.0 without being told to, and refuses to start
   without a password unless explicitly waived.
 * **Running is a two-step.** A plan is shown first; executing needs an explicit
   confirm. Nothing takes off because a link was prefetched.
-* **Stops are a narrow allowlist**, read from ``robots.yaml`` — the same file
-  ``scripts/estop.sh`` uses — never a general "run any command" endpoint.
+* **Stops are a narrow allowlist**, read from ``robots.yaml``, the same file
+  that the ``estop.sh`` tool uses, never a general "run any command" endpoint.
 
     trials ui                       # this UI
-    ssh -N -L 8080:localhost:8080 -L 8765:localhost:8765 <host> # from the laptop
+    ssh -N -L 8080:localhost:8080 -L 8765:localhost:8765 <host> # from your own computer
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def annotate_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     Starts from campaign_spec's normalized ``{text, run}`` dicts (so prose-only
     steps stay visible and the list indices stay the /operator_step allowlist)
     and merges in what campaign_live_steps.annotate() derives for the runnable
-    ones: the pane-label ``title`` and the squashed one-liner ``cmd`` a cockpit
+    ones: the pane-label ``title`` and the squashed one-liner ``cmd`` a terminal
     pane would pre-type. The UI never re-derives either, so its panel and the
     tmux handover window can never disagree about a step.
     """
@@ -262,19 +262,19 @@ class RunManager:
     Only ONE executed run or exploration at a time, deliberately: two campaigns
     sharing one rig would fight over the radio, the recorder and the airspace.
     The guard is here rather than in the runner because it is a property of the
-    lab, not of the code.
+    rig, not of the code.
 
-    A dry run launches nothing, so it never takes that slot. Before 2026-11-25
-    every run took it: a dry run started during an executed campaign became the
-    "current" run, ``busy()`` turned False, a second EXECUTE was accepted (two
-    stacks on one rig), and the stop button aborted the dry run instead of the
-    flight. The check also lives inside ``start`` and ``start_explore``, under
+    A dry run launches nothing, so it never takes that slot. If it did, a dry
+    run started during an executed campaign would become the "current" run,
+    ``busy()`` would turn False, a second EXECUTE would be accepted (two stacks
+    on one rig), and the stop button would abort the dry run instead of the
+    trial. The check also lives inside ``start`` and ``start_explore``, under
     the lock that claims the slot, so two EXECUTE posts at the same moment
     cannot both pass it.
 
-    No run starts while another one is in progress, a dry run included (third
-    review of 2026-11-25): each run's log is a redirect of the process-wide
-    stdout (see _Tee), and two at once broke the executed run's log. ``busy()``
+    No run starts while another one is in progress, a dry run included: each
+    run's log is a redirect of the process-wide stdout (see _Tee), and two at
+    once break the executed run's log. ``busy()``
     still counts only the run that holds the rig, so the stop always targets
     the executing run.
     """
@@ -379,9 +379,9 @@ class RunManager:
             Caveat: ``redirect_stdout`` swaps the process-wide ``sys.stdout``,
             so anything else printing while a run is active also lands in that
             run's log, and two runs at once nest their redirects in the wrong
-            order: the later one's log stopped getting lines, and ``sys.stdout``
-            stayed on a finished run's tee (a dry run during an executed run,
-            third review of 2026-11-25). RunManager therefore starts one run at
+            order: the later one's log stops getting lines, and ``sys.stdout``
+            stays on a finished run's tee (a dry run during an executed run, for
+            example). RunManager therefore starts one run at
             a time, a dry run too, and nothing else here writes to stdout. If
             either stops being true, pass an explicit log callback into
             run_plan instead.
@@ -407,8 +407,8 @@ class RunManager:
 
             An abort that came earlier (a stop during the settle time or the gate) refuses it
             at once: abort() sets ``_abort`` before it wakes ``_go``, so a wake-up that the
-            clear below erases is always seen here. Before the third review of 2026-11-25 the
-            clear erased it, and the run hung in "aborting" at the pose prompt.
+            clear below erases is always seen here. In the other order the clear would erase
+            it, and the run would hang in "aborting" at the pose prompt.
             """
             run._go.clear()
             if run._abort:
@@ -575,9 +575,9 @@ def summarize_gate_failure(output: str) -> str:
     """The FAILING checks first, then the count — never a raw tail.
 
     The gate prints failures, then a long operator-confirmation block, then the
-    summary. Showing the last N lines therefore showed the part that did NOT
-    fail: a real no-go read as a wall of unticked checkboxes with the actual
-    cause scrolled off (2026-07-29, first EXECUTE).
+    summary. Showing the last N lines would therefore show the part that did
+    NOT fail: a real no-go would read as a wall of unticked checkboxes with the
+    actual cause scrolled off.
     """
     lines = [ln.strip() for ln in output.splitlines() if ln.strip()]
     failures = [ln for ln in lines if ln.startswith("FAIL") or " FAIL " in f" {ln} "]
@@ -629,7 +629,7 @@ class ShellPreflightGate:
             from robofacts.remote_exec_utils import wrap_command
             cmd = wrap_command(cmd, target)
         elif self.config.local_setup(self.host_level) is not None:
-            # On the rig itself, the host's named setup files apply too (2026-10-14).
+            # On the rig itself, the host's named setup files apply too.
             from robofacts.remote_exec_utils import local_setup_command
             shell, files = self.config.local_setup(self.host_level)
             cmd = local_setup_command(cmd, files, shell)
@@ -675,7 +675,7 @@ def automatic_sequence(config, steps: Optional[Dict[str, bool]] = None,
     steps = {**tr.DEFAULT_STEPS, **(steps or {})}
     seq: List[str] = []
     if steps["setup"]:
-        # runner.yaml's, then the campaign's (2026-11-04), each with its `when`.
+        # runner.yaml's, then the campaign's, each with its `when`.
         for s in list(config.setup_steps) + list(campaign_setup or []):
             if "_invalid" in s:
                 continue
@@ -744,7 +744,7 @@ def discover_campaigns(experiments_root: Path) -> Dict[str, List[Path]]:
 
 
 def code_cell(version: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """{short, dirty, title} for a trial's code version (stamped since 2026-08-04)."""
+    """{short, dirty, title} for a trial's code version (an old trial may have none)."""
     if not version or not version.get("commit"):
         why = (version or {}).get("error") or "recorded before code stamping"
         return {"short": "—", "dirty": False, "title": f"no code version: {why}"}
@@ -1049,9 +1049,9 @@ def local_path(value: Optional[str], default: str) -> str:
     """``value`` when it is a path on this interface, else ``default``.
 
     For the ``back`` field of a form, which the routes redirect to or render as a
-    link. Before 2026-11-25 any value was used, so ``https://evil.example`` made
-    /exclude and /restore an open redirect and ``javascript:...`` ran in the
-    gate page's back link. A local path starts with one '/', has no scheme and
+    link. Any value would make /exclude and /restore an open redirect for
+    ``https://evil.example``, and ``javascript:...`` would run in the gate
+    page's back link. A local path starts with one '/', has no scheme and
     no backslash or control character (a browser reads ``/\\host`` and a
     path with a tab in it as ``//host``, another site).
     """
@@ -1097,8 +1097,8 @@ def create_app(experiments_root: Optional[Path] = None,
     app.config["EXPERIMENTS_ROOT"] = Path(experiments_root)
     app.config["REPO_ROOT"] = Path(repo_root)
     app.config["PASSWORD"] = password
-    # Optional user name (EXPERIMENTS_UI_USER). Unset means any user name, as before
-    # 2026-10-20, so existing setups keep working.
+    # Optional user name (EXPERIMENTS_UI_USER). Unset means any user name, so setups
+    # without one keep working.
     app.config["USER"] = user
     app.config["VIEW_ONLY"] = bool(view_only)
     app.config["CACHE_DIR"] = Path(cache_dir) if cache_dir else None
@@ -1146,10 +1146,10 @@ def create_app(experiments_root: Optional[Path] = None,
 
             @wraps(view)
             def same_site_only(*args, **kwargs):
-                # Cross-site request forgery (2026-11-25): a page on any other site could
-                # post a form here, and the browser added the cached Basic credentials,
-                # so a link could start a run or a stop. A browser names the page a POST
-                # comes from; a request from another host:port is refused. A POST with
+                # Cross-site request forgery: a page on any other site can post a form
+                # here, and the browser adds the cached Basic credentials, so a link could
+                # start a run or a stop. A browser names the page a POST comes from, and a
+                # request from another host:port is refused. A POST with
                 # neither header (curl, scripts, the tests) is not a browser form.
                 expected = (request.headers.get("X-Forwarded-Host") or "").split(",")[0].strip()
                 source = foreign_origin(request.headers.get("Origin"),
@@ -1178,10 +1178,10 @@ def create_app(experiments_root: Optional[Path] = None,
 
         The experiment must be one this root holds, the name a plain name (no
         separator, not hidden), and the resolved file must lie in that
-        experiment's campaigns/ folder. Before 2026-11-25 the form fields were
-        joined onto the path as given, so ``../../../../outside/planted`` loaded
-        any YAML on the host as a campaign, and /operator_step and /run executed
-        its commands. The file need not exist: loading it says why it does not.
+        experiment's campaigns/ folder. Form fields joined onto the path as given
+        would let ``../../../../outside/planted`` load any YAML on the host as a
+        campaign, and /operator_step and /run would execute its commands. The
+        file need not exist: loading it says why it does not.
         """
         if not known_experiment(experiment):
             return None
@@ -1307,8 +1307,8 @@ def create_app(experiments_root: Optional[Path] = None,
         for name, campaign in data.campaigns.items():
             plan = data.plan(name)
             flown = [r for r in data.campaign_records if r.campaign == name]
-            # Last flown: the ledger names the campaign only since 2026-10-01, so an
-            # older campaign falls back to the newest trial its plan counts.
+            # Last flown: an old ledger line may not name its campaign, so such a
+            # campaign falls back to the newest trial its plan counts.
             counted = [r for r in data.campaign_records
                        if r.campaign == name or name in r.counts_for]
             campaigns.append({"name": name, "describe": campaign.describe, "plan": plan,
@@ -1469,7 +1469,7 @@ def create_app(experiments_root: Optional[Path] = None,
         experiment, so ``..`` cannot leave it. Recordings are refused here: the
         slim ones are served by /bag, the heavy ones never, because a UI on a
         trial host shares the rig's network with the flights. In ``--view-only``
-        mode (the trial archive on a server, 2026-10-22) a heavy recording is a
+        mode (a trial archive on a server, for example) a heavy recording is a
         password-protected download.
         """
         if not known_experiment(experiment):
@@ -1580,8 +1580,8 @@ def create_app(experiments_root: Optional[Path] = None,
         if request.form.get("steps_present") == "1":
             steps = {k: request.form.get(f"step_{k}") == "1"
                      for k in ("setup", "launch", "record", "action", "livestream")}
-        # The manual window holds a live stack open, so it is bounded: before
-        # 2026-11-25 any float was accepted, "nan", "-5" or 1e9 seconds included.
+        # The manual window holds a live stack open, so it is bounded: not every
+        # float is a window, "nan", "-5" or 1e9 seconds included.
         try:
             hold_s = float(request.form.get("hold_s") or 60)
         except ValueError:
@@ -1623,8 +1623,8 @@ def create_app(experiments_root: Optional[Path] = None,
 
         # T-0 gate on executed runs: the experiment's preflight.sh when it ships one,
         # else the CLI's own gate from the campaign's checklist (tr.build_gate).
-        # Before 2026-11-25 an experiment without preflight.sh ran ungated from
-        # here while the CLI gated it, and those trials counted. The skip is
+        # So an experiment without preflight.sh is gated here as in the CLI, and an
+        # ungated trial cannot count by accident. The skip is
         # operator-explicit and travels in the run's shown name so the journal
         # records that the gate was waived, and so does a run with no gate at all.
         gate = None
@@ -1645,7 +1645,7 @@ def create_app(experiments_root: Optional[Path] = None,
                     gate = tr.build_gate(campaign, root(), execute=True)
                 if gate is None:
                     suffix += " ⚠UNGATED"
-            # A hardware trial runs only after a gate (2026-11-26): a skipped gate and a missing
+            # A hardware trial runs only after a gate: a skipped gate and a missing
             # checklist are refused here, before the run starts. A simulation keeps both.
             # The browser answers the pose pause, so no terminal is needed.
             refused = tr.hardware_plan_problems(plan, config, gated=gate is not None,
@@ -1662,9 +1662,9 @@ def create_app(experiments_root: Optional[Path] = None,
             if steps.get("livestream"):
                 suffix += " [live]"
 
-        # TODO(scratch): the CLI grew `--scratch` (d5cc1a94ee): ONE gated,
-        # recorded diagnostic flight to bags_scratch/, never coverage — see
-        # tr.run_scratch. Surface it here as a third `go` value next to
+        # TODO(scratch): the CLI has `--scratch`: ONE gated, recorded
+        # diagnostic trial to bags_scratch/, never coverage (see
+        # tr.run_scratch). Surface it here as a third `go` value next to
         # dry|execute (same arm rule as execute, plus optional label/action
         # fields), calling tr.run_scratch through the same wait_in_browser
         # confirmation surface. Same client-of-the-CLI rule: no UI-side
@@ -1859,7 +1859,7 @@ def create_app(experiments_root: Optional[Path] = None,
         try:
             target = config.remote_target(host_level)
         except tr.RunnerError as exc:
-            # A host the experiment does not declare: a 500 before 2026-11-25.
+            # A host the experiment does not declare: a client error, not a 500.
             return error(str(exc), 400, crumbs)
         cmd = ["bash", f"experiments/{experiment}/scripts/preflight.sh"]
         if target is not None:
@@ -1991,7 +1991,7 @@ def create_app(experiments_root: Optional[Path] = None,
     @action("/stop")
     @requires_auth
     def stop():
-        """Soft-stop or e-stop, via scripts/estop.sh — a narrow allowlist."""
+        """Soft-stop or e-stop, via the estop.sh tool: a narrow allowlist."""
         action = request.form.get("action", "estop")
         robot = request.form.get("robot", "")
         # The robots.yaml this interface lists in its stop bar, named explicitly: estop.sh
@@ -2019,9 +2019,9 @@ def create_app(experiments_root: Optional[Path] = None,
                          "runner is now closing the bag first and then the stack, in that order. "
                          "No further trials will start.")
             else:
-                # Noted for the trial in progress (third review of 2026-11-25): one still in its
-                # settle time, gate or pose pause stops before its recorder, action or manual
-                # window starts. Before, such a stop was lost and the trial flew.
+                # Noted for the trial in progress: one still in its settle time, gate or pose
+                # pause stops before its recorder, action or manual window starts. Otherwise
+                # such a stop would be lost and the trial would run.
                 extra = ("\n\nThe campaign was told to stop; no further trials will start. A "
                          "trial that has not started its recorder, action or manual window yet "
                          "stops before them, and its stack stops. A trial whose action has "
@@ -2036,7 +2036,7 @@ def create_app(experiments_root: Optional[Path] = None,
     @action("/robot_action")
     @requires_auth
     def robot_action():
-        """One declared operator action (posture/status) via scripts/robot_action.sh.
+        """One declared operator action (posture/status) via the robot_action.sh tool.
 
         Validated against robots.yaml `actions:` HERE as well as in the script:
         the allowlist is the contract, and an undeclared (robot, action) pair
@@ -2166,7 +2166,7 @@ def robot_hosts(app) -> List[Dict[str, str]]:
         return []
     from robofacts import host_registry
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    # Each robot's declared host (host_level through hosts.yaml, 2026-11-16), not a running
+    # Each robot's declared host (host_level through hosts.yaml), not a running
     # trial's: the clean slate is for the machines the robots normally live on.
     targets = host_registry.robot_targets(path, raw.get("robots") or {})
     seen, out = set(), []
@@ -2224,9 +2224,9 @@ def lease_owners(output: str) -> Optional[List[Dict[str, str]]]:
 def load_robot_actions(app) -> Dict[str, List[Dict[str, str]]]:
     """The declared operator actions per robot (robots.yaml `actions:`).
 
-    The same narrow-allowlist contract as the stops (2026-08-10): the UI
-    renders and invokes exactly these entries — posture and status commands —
-    and nothing else. scripts/robot_action.sh re-validates on its side too.
+    The same narrow-allowlist contract as the stops: the UI renders and
+    invokes exactly these entries (posture and status commands) and nothing
+    else. The robot_action.sh tool re-validates on its side too.
     """
     import yaml
     path = robots_config(app)
@@ -2249,9 +2249,9 @@ def _stop_signals_noted(received: List[int]):
     thread (a RunnerSignal for the last two, as in the runner) and are noted in ``received``.
 
     werkzeug's server swallows the KeyboardInterrupt and returns, so the shutdown learns from
-    the list which stop it was. Before the third review of 2026-11-25 SIGTERM and SIGHUP (a
-    `pkill`, a service manager, a closed terminal) ended the server at once: the action flew
-    on, the stack and the recorder were orphaned, and the trial got no metadata.
+    the list which stop it was. Without this, SIGTERM and SIGHUP (a `pkill`, a service
+    manager, a closed terminal) end the server at once: the action runs on, the stack and
+    the recorder are orphaned, and the trial gets no metadata.
     """
     from robofacts.remote_exec_utils import _restore_handlers, deferred_interrupt
 
@@ -2278,8 +2278,8 @@ def shut_down(runs_mgr: Optional["RunManager"], cause: BaseException) -> int:
         # The trial runs in a worker thread that gets no signal, and its action leads its own
         # process group, so the stop reached neither. End the trial the way the CLI's Ctrl-C
         # ends it: the action lands, then the worker's teardown stops the recorder and the
-        # stack, and no further trial starts. Before the second review of 2026-11-25 the
-        # server exited here with the action still flying.
+        # stack, and no further trial starts. Otherwise the server would exit here with
+        # the action still running.
         try:
             run = runs_mgr.current()
             if run is not None:
@@ -2289,9 +2289,8 @@ def shut_down(runs_mgr: Optional["RunManager"], cause: BaseException) -> int:
                   f"at once.", file=sys.stderr)
             from robofacts.remote_exec_utils import LAND_WAIT_S, end_current_action
             # A second interrupt during the landing kills the action and comes back out of
-            # end_current_action, so the server exits at once, as the line above says. Until
-            # the third review of 2026-11-25 it was consumed there, and the server then
-            # waited up to 210 s for the verify and slim steps.
+            # end_current_action, so the server exits at once, as the line above says, and
+            # does not wait up to 210 s for the verify and slim steps.
             end_current_action(cause)
             deadline = time.monotonic() + LAND_WAIT_S + 120
             while runs_mgr.busy() and time.monotonic() < deadline:
@@ -2362,16 +2361,15 @@ of this UI still running (it survives a closed terminal or a dropped ssh).
     user = os.environ.get("EXPERIMENTS_UI_USER") or None
     # The whole server works on this one experiments root: a setting, the backend and the
     # commands it starts come from this project, not from the project around the working
-    # directory (second review of 2026-11-25; `trials run` does the same, see
-    # roots.exported_experiments_root).
+    # directory (`trials run` does the same, see roots.exported_experiments_root).
     os.environ[roots.ENV_EXPERIMENTS_ROOT] = str(Path(args.experiments_root).resolve())
     app = create_app(args.experiments_root, password, user=user, view_only=view_only,
                      cache_dir=args.cache_dir)
     if view_only:
         print("view-only: no route that runs, stops or moves anything is registered",
               file=sys.stderr)
-    # Ctrl-C, SIGTERM and SIGHUP all take the shutdown path below (third review of
-    # 2026-11-25), and a terminal that closed (SIGHUP) cannot break it with a failed print.
+    # Ctrl-C, SIGTERM and SIGHUP all take the shutdown path below, and a terminal that
+    # closed (SIGHUP) cannot break it with a failed print.
     from robofacts.remote_exec_utils import deferred_interrupt, output_survives_hangup
     received: List[int] = []
     with output_survives_hangup(), _stop_signals_noted(received):

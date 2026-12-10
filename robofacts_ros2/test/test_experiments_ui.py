@@ -1854,5 +1854,5 @@ def test_every_page_gets_an_outline_on_wide_screens():
     only on wide screens (2026-10-22)."""
     static = Path(ui.__file__).parent / "static"
     js, css = (static / "app.js").read_text(encoding="utf-8"), (static / "app.css").read_text(encoding="utf-8")
-    assert "page outline (2026-10-22)" in js and "querySelectorAll('h2, h3')" in js
+    assert "page outline" in js and "querySelectorAll('h2, h3')" in js
     assert "has-outline" in css and "@media (min-width: 75rem)" in css

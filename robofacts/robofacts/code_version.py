@@ -17,8 +17,8 @@ recording nothing — it looks authoritative while being wrong, the same failure
 the metadata contract was written to stop. So the probe reports tracked-file
 modifications alongside the hash, and a consumer should read ``dirty`` first.
 
-**Untracked files do not count as dirty.** This repo permanently carries
-untracked directories (vendored SDK checkouts under ``lib/``, results folders,
+**Untracked files do not count as dirty.** A robotics repository often carries
+untracked directories for good (vendored SDK checkouts, results folders,
 sub-repos not yet added), so counting them would pin ``dirty`` to True forever
 and the flag would carry no information. Only tracked modifications — including
 a submodule whose checked-out content moved — make HEAD a lie about what ran.
@@ -30,7 +30,7 @@ Stamping the laptop's HEAD onto a bag the rig recorded would be confidently
 wrong, so the same ``docker exec`` path the bag verification uses asks the rig.
 ``captured_on`` records which host answered.
 
-**The build, not only the checkout (2026-10-14).** The container executes
+**The build, not only the checkout.** The container executes
 ``install/``, not the source tree, so a commit made after the last build is in
 the hash but not in the binaries. For every build workspace of the project (the
 ``build_workspaces`` setting of ``trials.yaml``, else the backend's defaults,
@@ -45,7 +45,7 @@ Nothing here is ever fatal. A trial that has already flown must never be lost
 to a failed git query, so every failure path returns a dict with ``commit:
 None`` and an ``error`` string instead of raising.
 
-**Unknown is said out loud (2026-10-15).** A failed probe also carries a
+**Unknown is said out loud.** A failed probe also carries a
 ``warning`` sentence, which the runner prints, because a quiet ``commit: null``
 was found only when the bag was read. The common cause is a git worktree made on
 the host and used inside the container: its ``.git`` file names an absolute host
@@ -67,7 +67,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from . import roots
 
 #: git exports these to hooks. From a worktree they are absolute paths, so a git call that
-#: inherits them answers for the hook's repository instead of ``path`` (2026-10-14).
+#: inherits them answers for the hook's repository instead of ``path``.
 _GIT_HOOK_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR")
 
 

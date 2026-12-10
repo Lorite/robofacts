@@ -104,7 +104,7 @@
   // the table's order and narrowed by the same find box, so switching views keeps
   // the filters (in the URL) and the sort (on the table). The choice is a per-viewer
   // preference: ?view=cards or ?view=table wins and is remembered, else the last
-  // choice, else the cards (the default since 2026-10-22, Alejandro).
+  // choice, else the cards (the default).
   const VIEW_KEY = 'trialsView';
   const storedView = () => { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } };
   const urlView = new URLSearchParams(location.search).get('view');
@@ -297,7 +297,7 @@
   });
 })();
 
-// ------------------------------------------------- page outline (2026-10-22) --
+// -------------------------------------------------------------- page outline --
 // A list of the page's sections on the left, from its h2 and h3 headings, with the
 // current one marked while scrolling. Wide screens only (app.css); a page with
 // fewer than three headings gets none. A heading inside a closed section opens it.

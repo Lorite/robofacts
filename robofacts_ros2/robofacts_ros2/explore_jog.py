@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One jog step of robofacts Explore: publish a velocity for a moment, then a zero twist.
 
-The Explore run page's jog pad (2026-10-17) starts this for each press, in the
+The Explore run page's jog pad starts this for each press, in the
 same one-at-a-time slot as the ``explore.actions``, so the red stop ends it too. The
 runner, not the browser, publishes: the Foxglove bridge of an exploration never
 publishes on a topic. The topic and the limits come from runner.yaml's

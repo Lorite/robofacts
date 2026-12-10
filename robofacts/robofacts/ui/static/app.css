@@ -254,7 +254,7 @@ td.statuscol .why { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-
   .videodlg { width: calc(100vw - 1rem); padding: .35rem; }
 }
 
-/* Collapsible page sections (2026-10-22): the heading is the summary. */
+/* Collapsible page sections: the heading is the summary. */
 details.section > summary { list-style: none; cursor: pointer; }
 details.section > summary::-webkit-details-marker { display: none; }
 details.section > summary > h2, details.section > summary > h3 { display: inline; }
@@ -262,7 +262,7 @@ details.section > summary::before { content: "▸ "; color: var(--muted); }
 details.section[open] > summary::before { content: "▾ "; }
 details.section > summary { margin: 1rem 0 .4rem; }
 
-/* The page outline (2026-10-22): built by app.js from the page's headings, on wide screens only. */
+/* The page outline: built by app.js from the page's headings, on wide screens only. */
 .outline { display: none; }
 @media (min-width: 75rem) {
   body.has-outline .outline { display: block; position: fixed; top: 4.5rem; left: .75rem; width: 12rem;

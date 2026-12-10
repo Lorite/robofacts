@@ -2,8 +2,7 @@
 """Export /rosout entries from a ROS 2 bag into a readable text file.
 
 The runner writes ``rosout.txt`` beside every recorded bag after the metadata, so the
-slim copy carries it too (2026-10-14). Before that, only the run notebooks exported it, and
-no runner-written bag had one, although the trial rules of the project that grew this framework ask for it.
+slim copy carries it too.
 """
 
 from __future__ import annotations

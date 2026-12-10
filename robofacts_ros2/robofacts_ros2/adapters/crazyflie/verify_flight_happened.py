@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Post-trial check for ANY flight experiment: did the drone actually fly?
 
-Born 2026-07-29. A latched firmware e-stop (``/all/emergency`` stays latched
+Why this exists (2026-07-29). A latched firmware e-stop (``/all/emergency`` stays latched
 until the drone is power-cycled) meant the drone never left the ground, the
 trajectory script still exited 0, and the runner reported "flew and recorded".
 An exit code describes a process; only the bag describes the experiment.
@@ -14,7 +14,7 @@ dead radio, an operator abort — without needing to know which.
     verify_flight_happened.py BAG [--drone-body NAME] [--min-climb 0.15]
                               [--pose-source mocap|tf]
 
-``--pose-source tf`` (2026-10-12) reads the drone's height from ``/tf``
+``--pose-source tf`` reads the drone's height from ``/tf``
 transforms whose child frame is ``--drone-body`` instead of the mocap topics.
 It exists for the crazyswarm2 simulation backend, which has no motion capture
 and broadcasts each simulated drone as ``world -> <name>`` on /tf. It is the

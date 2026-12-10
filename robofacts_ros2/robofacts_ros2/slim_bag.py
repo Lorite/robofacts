@@ -13,12 +13,12 @@ compressed copy. An explicit INCLUDE list is generated rather than an exclude
 regex, so the result is deterministic and the script prints exactly what it kept.
 
     # on the rig, next to the bag:
-    python3 experiments/common/scripts/slim_bag.py bags/2026-07-23T18-12-03_hover06
-    #  -> bags/2026-07-23T18-12-03_hover06_slim   (plain .mcap, zstd-compressed
-    #     chunks — opens directly in Foxglove Studio, no decompression step)
+    python3 -m robofacts_ros2.slim_bag bags/<trial>
+    #  -> bags/<trial>_slim   (plain .mcap, zstd-compressed chunks, which
+    #     open directly in Foxglove Studio with no decompression step)
 
     # keep the overlay but also drop /rosout, and preview first:
-    python3 .../slim_bag.py <bag> --exclude rosout --dry-run
+    python3 -m robofacts_ros2.slim_bag <bag> --exclude rosout --dry-run
 
 Then either copy the slim bag to the laptop, or leave it on the rig and play it
 there while RViz runs on the laptop, which needs ROS 2 discovery between the two machines.

@@ -2,14 +2,14 @@
 # =============================================================================
 # Kill the ROS 2 processes of your ROS_DOMAIN_ID - clean slate before a new test
 # =============================================================================
-# Half of the "mystery" failures in this workspace are leftovers from the
-# previous run, not bugs in the new one. Observed repeatedly:
+# Many "mystery" failures are leftovers from the previous run, not bugs in the
+# new one. Observed repeatedly:
 #
 #   - a previous rig still holding a depth camera, so the new one starts
 #     with an "up" camera node that never produces frames (2026-07-23)
 #   - stacked motion_capture_tracking clients on UDP 1511 starving every new
 #     NatNet client, which looks exactly like "the motion-capture system is unreachable"
-#     (2026-07-23; see docs/TROUBLESHOOTING_REFERENCE.md fault C)
+#     (2026-07-23)
 #   - a stale ros2 daemon making `ros2 node list` / `service list` silently
 #     empty, which NO-GO'd a healthy stack four times (2026-07-22)
 #   - orphaned component_container processes still publishing on the topics the
@@ -18,9 +18,9 @@
 # Run this BEFORE launching a new test. It is deliberately blunt: everything
 # ROS-ish on your ROS_DOMAIN_ID dies, then the daemon is restarted fresh.
 #
-# Only your domain, since 2026-10-15. Several sessions and agents share one
-# container, each on its own ROS_DOMAIN_ID, and the old kill-everything run
-# stopped their trials in the middle. A process belongs to a domain by the
+# Only your domain. Several sessions and agents can share one container, each
+# on its own ROS_DOMAIN_ID, and a kill-everything run would stop their trials
+# in the middle. A process belongs to a domain by the
 # ROS_DOMAIN_ID in its environment (/proc/<pid>/environ, unset means 0, as in
 # ROS 2), which an orphan keeps after its launch dies, so a reparented gz sim of
 # your previous run is still found. Processes on other domains are listed, not
@@ -85,8 +85,8 @@ done
 # Most nodes live under /opt/ros/<distro>/ or a workspace install/build tree,
 # which catches ros2 launch/run/bag, rviz2, robot_state_publisher and every
 # workspace node. Any colcon workspace named *_ws counts, not only ros2_ws:
-# an overlay such as ~/ov_ws (OpenVINS, 2026-10-14) left an orphaned
-# run_subscribe_msckf that the next trial's gate then refused. The explicit
+# an overlay workspace (a separately built estimator, for example) can leave
+# an orphaned node that the next trial's gate then refuses. The explicit
 # patterns below cover the ones that do not: the daemon (a bare python
 # module), Gazebo, and vendor binaries.
 # -----------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Post-flight check: were the external poses the drone fused fresh while it flew?
 
-Born 2026-10-14, from a day of team flights on 2026-10-07. ``crazyflie_server``
+Why this exists (2026-10-07). ``crazyflie_server``
 logged ``Motion capture rate off`` warnings that read like 1.2 s and 7 s pose
 gaps. The bag of one of those trials proved them a bookkeeping artifact of the
 server: ``/poses``, ``/poses_full`` and ``/poses_full_gt`` had no
@@ -18,7 +18,7 @@ pose the drone received, as the host stamped it at transmit (the check was writt
 against a modified firmware, not the stock one). A value above
 the threshold means the drone was steering on a stale pose (a slow estimator, a
 held pose, a latency spike). The value does not grow when no packet arrives at
-all: radio loss of fresh packets is ``verify_broadcast_sag.py``'s question, and a
+all: radio loss of fresh packets is a question for another check, and a
 gap in the ground truth is ``verify_flight_happened.py``'s.
 
 What it judges. Only the flight window, taken from the drone's own
@@ -42,14 +42,14 @@ The rule: a pose is stale when it is older than what the trial declares. While m
 
 The edge at the end of a hold. A feeder that gives up (the coast runs out) leaves the hold state and the feed goes back to motion capture, but the drone's next age samples can still carry the grown age of the held pose: the firmware computes the age when a packet arrives and keeps that value until the next packet, and the log reaches the recorder some tens of ms later. So the hold limit carries over the state change while the reported age does not drop (no pose newer than the held one has arrived) and stays above the normal limit, and for at most the normal limit in time after the change. That bound is not a new margin: the normal limit is how late the declared feed may be, so the first pose of the feed that takes over may arrive that late. The first sample whose age dropped, whose age is within the normal limit, or that comes later than that, is judged under the normal limit again, so a feed that never resumes still fails after ``--min-consecutive`` samples. The start of a hold has no such carry-over. A status message lags the state change by up to one status period, so a hole within that period after a takeover is judged under the normal limit, which is stricter and never hides a fault.
 
-Incident of 2026-12-02 (hover trial 20261202T131053). The drone flew on a camera estimate and descended out of the fixed camera's view 1.9 s after the land command. The feeder then held the last estimate (its declared hold was 2.5 s), and the age rose from 362 to 862 ms in 100 ms steps inside the last 0.5 s of the IS_FLYING window, so the single 400 ms limit rejected a good flight. The hold limit exists for that case.
+Incident of 2026-12-02. The drone flew on a camera estimate and descended out of the fixed camera's view 1.9 s after the land command. The feeder then held the last estimate (its declared hold was 2.5 s), and the age rose from 362 to 862 ms in 100 ms steps inside the last 0.5 s of the IS_FLYING window, so the single 400 ms limit rejected a good flight. The hold limit exists for that case.
 
 Requirements. ``--require NAME`` fails the trial when the bag holds no
 ``/NAME/ext_pose_age`` sample. ``--require-when-airborne NAME`` asks for it only
 when NAME's status reports IS_FLYING (a static trial with the drone unpowered
 needs no topic). Without either, a missing topic is reported as "not recorded"
 and never fails. ``--required-from`` waives every requirement for a bag that
-started before that date (UTC), so ``reverify_trials.py`` does not abort trials
+started before that date (UTC), so ``trials reverify`` does not abort trials
 flown before the experiment enabled the log block. ``--backend sim`` waives them
 too: the crazyswarm2 simulation backend has no firmware to log the age.
 
@@ -336,7 +336,7 @@ def evaluate(ages: Dict[str, List[Sample]], flags: Dict[str, List[Flag]], *,
 def report(verdicts: Sequence[DroneVerdict], *, max_age_ms: float, min_consecutive: int,
            waived: Optional[str] = None) -> Tuple[int, List[str]]:
     """(exit code, printed lines). The FIRST line is the verdict, self-contained,
-    because ``reverify_trials.py`` quotes only the first line of a failing step.
+    because ``trials reverify`` quotes only the first line of a failing step.
     The per-drone lines follow, few enough that the runner's six-line tail of a
     failing step (copied into the metadata) still holds the verdict."""
     details: List[str] = []

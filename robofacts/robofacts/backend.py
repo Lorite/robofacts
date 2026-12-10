@@ -29,7 +29,7 @@ from typing import Any, Callable, Dict, FrozenSet, List, Optional, Protocol, Tup
 
 ENV_BACKEND = "TRIALS_BACKEND"
 
-#: There is no default backend (Alejandro, 2026-11-25): a project names its backend in
+#: There is no default backend: a project names its backend in
 #: trials.yaml, so a project is never read with the wrong recorder. ``trials init`` writes
 #: the line. The built-in backend is the one ``trials init`` chooses when asked for none.
 DEFAULT_INIT_BACKEND = "process"

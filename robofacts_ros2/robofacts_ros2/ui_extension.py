@@ -50,7 +50,7 @@ TOKEN_KEY = "BAG_TOKEN_KEY"
 
 def token_key(app) -> Optional[bytes]:
     """The key of the bag tokens of ``app``, or None when the interface has no password
-    (``--no-auth``: the bag URLs then carry no token, as before 2026-11-25). The key is a
+    (``--no-auth``: the bag URLs then carry no token). The key is a
     random secret, made once per server process and kept in the app config."""
     if not app.config.get("PASSWORD"):
         return None
@@ -58,15 +58,15 @@ def token_key(app) -> Optional[bytes]:
 
 
 def bag_token(key: bytes, experiment: str, name: str) -> str:
-    """The token of one slim bag's URL when the interface has a password (2026-11-25).
+    """The token of one slim bag's URL when the interface has a password.
 
     Hex HMAC-SHA256 of ``<experiment>/<name>`` (the bag's name without .mcap), keyed with
     the server's random secret (token_key). Foxglove fetches the bag itself and cannot send
     the Basic credentials, so the link carries this token in its query parameter ``t``
     instead. It opens that one bag only. It is not derived from the password, so a link
     tells nothing about the password, also to whoever sees it on its way (a link to
-    app.foxglove.dev is sent there). Until the third review of 2026-11-25 the password
-    keyed it, and one link was enough to test passwords offline. The secret is made anew
+    app.foxglove.dev is sent there). A token keyed with the password would let one link
+    test passwords offline. The secret is made anew
     when the server starts, so the links of a page opened before a restart stop working:
     reload the page for new ones.
     """
@@ -152,10 +152,10 @@ def host_settings(robots_path: Path, spec: Dict[str, Any]) -> Dict[str, Any]:
     came from: ``workspace``, ``ros_setup``, ``ws_setup``, ``env_setup`` and the rest, or {}
     for a robot that names its host itself.
 
-    robot_hosts gives only the host, the container and the shell. Before the third review of
-    2026-11-25 the clean slate therefore used the interface's own checkout for the ``cd`` and
-    the default setup files on every host, which breaks there when the interface is served
-    from another path than the rig's checkout."""
+    robot_hosts gives only the host, the container and the shell. Without these settings the
+    clean slate would use the interface's own checkout for the ``cd`` and the default setup
+    files on every host, which breaks there when the interface is served from another path
+    than the rig's checkout."""
     import yaml
     from robofacts import host_registry
     try:
@@ -200,7 +200,7 @@ def register(ui) -> None:
         this hands over a foxglove:// deep link (which the laptop's browser
         resolves to the laptop's Foxglove) and a copy-paste command for RViz.
         Every replayable trial is listed, grouped by experiment with its layout
-        beside it: the cap of five per folder hid 20 of 24 trials (2026-10-15).
+        beside it, with no cap per folder (a cap of five hid 20 of 24 trials, 2026-10-15).
         """
         groups = []
         for name in experiment_names(root()):
@@ -287,7 +287,7 @@ def register(ui) -> None:
         cannot present the Basic credentials, so an authed route can never be
         opened from the viewer. When the interface has a password, the URL
         must carry the bag's token instead (``?t=``, see bag_token), which every
-        link of the interface adds: before 2026-11-25 anyone who reached the
+        link of the interface adds. Without the token, anyone who reached the
         port could download every slim bag, also of a password-protected
         view-only archive. Without a password nothing changes.
         """

@@ -4,8 +4,7 @@ Simple reusable preflight UI for experiments.
 
 Provides a minimal Tkinter dialog with an OK/Cancel confirmation and
 a console fallback for headless environments.
-Place this module under `experiments/common/scripts` so notebooks and
-scripts can import it directly (or via sys.path insertion).
+Notebooks and scripts import it as `robofacts.preflight_ui`.
 """
 from __future__ import annotations
 

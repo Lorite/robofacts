@@ -4,19 +4,17 @@
 Every robots.yaml stop command writes the stop latch (``latch_path()``) first, and
 the flight actions refuse to START over a latch younger than 120 s (found
 in an earlier incident). They check it only once they run, which is after the stack, the T-0 gate
-and the recorder are already up: a stopped rig was brought up and recorded
-for nothing, and the operator learned it a minute late. As the first setup
-step this refuses before anything is launched (2026-10-02, lab-day sim test).
+and the recorder are already up: a stopped rig would be brought up and recorded
+for nothing, and the operator would learn it a minute late. As the first setup
+step this refuses before anything is launched.
 
-THE ONE RULE (2026-10-12, SAC 2027 framework paper). On the lab day of
-2026-10-07 the T-0 gate passed 62 s after a latch was written, because only the
-setup step and the action's start read the latch, and the gate in between did
-not. The gate now carries the same check (``checks/stop_latch.sh`` calls this
-script with ``--gate``), so a fresh latch refuses before the operator is asked
-to pose the rig. ``STOP_LATCH_MAX_AGE_S`` below is the single source of the
-120 s: the setup step, the gate check and the three flight actions
-(team_hover_square.py, companion_hover.py, observer_trial_action.py) all import
-or call it, so the rule cannot be spelled twice.
+THE ONE RULE. If only the setup step and the action's start read the latch,
+the T-0 gate in between can pass a minute after a latch was written. So the
+gate carries the same check (``checks/stop_latch.sh`` calls this script with
+``--gate``), and a fresh latch refuses before the operator is asked to pose the
+rig. ``STOP_LATCH_MAX_AGE_S`` below is the single source of the 120 s: the
+setup step, the gate check and a project's flight actions all import or call
+it, so the rule cannot be spelled twice.
 
     stop_latch_clear.py [--latch /tmp/trial_stop_latch] [--max-age-s 120]
     stop_latch_clear.py --gate [--latch PATH]     # one PASS/FAIL line, for the gate
@@ -42,7 +40,7 @@ STOP_LATCH_MAX_AGE_S = 120.0
 
 #: Written FIRST by every robots.yaml stop command, in the rig container. The
 #: package default; a project declares its own path as `stop_latch:` in trials.yaml
-#: (the lab did, because its robots.yaml and flight actions name that path), and
+#: (for example when its robots.yaml and flight actions name another path), and
 #: $TRIALS_STOP_LATCH overrides both (the hardware-free tests only, never on the rig).
 DEFAULT_STOP_LATCH = "/tmp/trial_stop_latch"
 ENV_STOP_LATCH = "TRIALS_STOP_LATCH"

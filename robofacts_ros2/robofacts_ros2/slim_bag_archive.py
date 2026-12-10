@@ -27,16 +27,16 @@ from, the host, and the size reduction.
 Usage
 -----
     # backfill, one bag at a time (largest first) - start here to sanity-check
-    python3 experiments/common/scripts/slim_bag_archive.py --limit 1
+    trials slim --limit 1
 
     # see what would happen, touch nothing
-    python3 experiments/common/scripts/slim_bag_archive.py --list
+    trials slim --list
 
     # everything not already archived
-    python3 experiments/common/scripts/slim_bag_archive.py --all
+    trials slim --all
 
     # one specific bag
-    python3 experiments/common/scripts/slim_bag_archive.py --bag experiments/<x>/bags/<trial>
+    trials slim --bag experiments/<x>/bags/<trial>
 
 Run it inside the dev container: it shells out to ``ros2 bag convert``.
 """
@@ -58,10 +58,10 @@ from robofacts_ros2.record_profiles import is_heavy_topic  # noqa: E402
 from robofacts_ros2.slim_bag import bag_topics, dir_size_bytes, human, slim  # noqa: E402
 
 SLIM_SUFFIX = "_slim"
-# commanded_waypoints.json (2026-08-13) is the flight script's own record of
-# the commanded reference. It must survive into the slim copy: the heavy bag
-# is what gets offloaded, and the slim tree is what the laptop and the
-# analyses keep. exclusion.json and corrections.json (2026-10-22) are a
+# commanded_waypoints.json is a flight script's own record of the commanded
+# reference. It must survive into the slim copy: the heavy bag is what gets
+# offloaded, and the slim tree is what the operator's computer and the
+# analyses keep. exclusion.json and corrections.json are a
 # person's decisions about the trial (trial_decisions.py): the slim copy must
 # count, or not count, exactly as its bag does.
 SIDECAR_NAMES = ("trial_metadata.json", "rosout.txt", "analysis_metadata.json",
@@ -142,9 +142,9 @@ def archive_bag(bag_dir: Path, *, force: bool = False, dry_run: bool = False,
     The slim copy goes beside the path as given, made absolute but with its links
     kept: an externally recorded bag is a link in the repo's ``bags/`` to a disk
     outside it, and its slim copy belongs in the repo's ``bags_slim/``, where
-    fetch_slim_bags.sh, the rsync of a remote trial and the index look for it. The
-    bag is read through the link. Until the third review of 2026-11-25 the path was
-    resolved first, and the slim copy landed on the external disk.
+    a fetch script, the rsync of a remote trial and the index look for it. The
+    bag is read through the link. A path resolved first would put the slim copy
+    on the external disk.
     """
     bag_dir = Path(os.path.abspath(bag_dir))
     out_dir = slim_path_for(bag_dir)
@@ -205,7 +205,7 @@ def archive_bag(bag_dir: Path, *, force: bool = False, dry_run: bool = False,
         "slim_bytes": after,
         "reduction_x": round(before / after, 1) if after else None,
         "sidecars_copied": sidecars,
-        "generated_by": "experiments/common/scripts/slim_bag_archive.py",
+        "generated_by": "robofacts_ros2.slim_bag_archive",
     }, indent=2), encoding="utf-8")
 
     result.update(status="archived", slim_bytes=after,
@@ -240,7 +240,7 @@ def archive_all(bag_dirs: Iterable[Path], *, limit: Optional[int] = None,
 
 
 # --------------------------------------------------------------------------- #
-# Post-record hook (used by the run notebooks)
+# Post-record hook (the recorder runs it after each trial, Explore after a scratch recording)
 # --------------------------------------------------------------------------- #
 def archive_and_sync(bag_dir: Path, remote_target=None, *, project_root: Optional[Path] = None,
                      compress: bool = True) -> Optional[Path]:
@@ -266,11 +266,9 @@ def archive_and_sync(bag_dir: Path, remote_target=None, *, project_root: Optiona
         from robofacts.remote_exec_utils import package_module_command
 
         root = Path(project_root or remote_target.workspace)
-        # The project's shim when the rig's checkout has one, else the installed package
-        # (2026-10-14: before, a project without the lab's shims could not slim remotely).
-        # This module is in robofacts_ros2: until the third review of 2026-11-25 the command
-        # named robofacts.slim_bag_archive, which does not exist, so every remote trial of a
-        # project without the shim got no slim copy.
+        # The project's shim when the rig's checkout has one, else the installed package,
+        # so a project without shims can slim remotely too. The module is in robofacts_ros2,
+        # not in the general package.
         args = ["--bag", str(bag_dir), "--copy-if-light"]
         if not compress:
             args.append("--no-compress")

@@ -2,8 +2,8 @@
 # The GPU has enough free memory for the processes that start next.
 #
 # GPU inference nodes fail late and opaquely when VRAM is already
-# taken (a leftover node from the previous run is the usual culprit - see
-# scripts/kill_ros.sh). Checking first turns that into a clear no-go.
+# taken (a leftover node from the previous run is the usual cause, which the
+# backend's clean-slate tool removes). Checking first turns that into a clear no-go.
 #
 #   gpu_memory.sh min_free_mb=4096 [index=0]
 source "${PF_LIB:-$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh}"

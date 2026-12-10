@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The /rosout messages of a node contain the expected text and none of the forbidden text.
 #
-# Born 2026-10-01: a camera streamer can have a build-time JPEG mode. Flashed with it,
+# Why this exists (2026-10-01): a camera streamer can have a build-time JPEG mode. Flashed with it,
 # the stream still "flows" (8.0 to 8.2 fps of decoded frames on image_raw) and every rate check can be satisfied, but the trial records the wrong
 # representation. the camera node says which mode it receives in its 5 s rate report: raw
 # "10.8 fps, 1234 frames total", JPEG "8.1 fps, 1234 frames total, JPEG 5303 B mean". So the

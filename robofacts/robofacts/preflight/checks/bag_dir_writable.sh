@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # The directory that the recording goes to exists and is writable.
 #
-# Exists because of the failure this misses everything else about: on the Lab PC
-# the host user is uid 1001 while the container user is uid 1000, so the mounted
-# workspace was read-only to the container. The recorder started, printed
-# "Failed to create database directory", exited, and the trial finished looking
-# entirely normal -- a stack that came up, an action that ran, a recorder that
-# stopped. The only evidence was an empty directory.
+# Exists because of the failure this misses everything else about: on a host whose
+# user is uid 1001 while the container user is uid 1000, the mounted workspace is
+# read-only to the container. The recorder starts, prints "Failed to create
+# database directory", exits, and the trial finishes looking entirely normal: a
+# stack that came up, an action that ran, a recorder that stopped. The only
+# evidence is an empty directory.
 #
 # Cheap to check, and it fails in the one second before the robot moves rather
 # than after a flight that cannot be recovered.
@@ -24,15 +24,14 @@ TARGET="$(pf_arg path)"
 LABEL="$(pf_arg label "$TARGET")"
 MIN_FREE_MB="$(pf_arg min_free_mb 0)"
 
-# A MISSING directory is not a NO-GO when it can be created (2026-10-13, the
-# adoption test of the SAC 2027 framework paper): the recorder creates the bag
-# directory and its parents (checked for the recorder in the dev container), and
-# the T-0 gate runs before it, so a bare "does not exist" refused the first
-# trial of every new experiment. What matters is whether the recorder will be
+# A MISSING directory is not a NO-GO when it can be created: the recorder creates
+# the bag directory and its parents (checked for the recorder in the dev
+# container), and the T-0 gate runs before it, so a bare "does not exist" would
+# refuse the first trial of every new experiment. What matters is whether the recorder will be
 # able to write there, so a missing directory is judged by its nearest
 # existing parent, with the same write probe. An existing directory that is
-# not writable still FAILS (the uid incident above, and E1's bag_dir_unwritable
-# fault, which makes an existing bags/ read-only).
+# not writable still FAILS (the uid case above, or a fault that makes an
+# existing bags/ read-only).
 PROBE_DIR="$TARGET"
 CREATABLE=""
 if [ ! -d "$TARGET" ]; then

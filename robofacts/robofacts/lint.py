@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Lint EVERY experiment's declarative config against the lessons that cost flights.
 
-Each rule here is a defect that actually happened, mostly on 2026-07-29, and
-each was caught by a human noticing rather than by anything automatic. Prose in
+Each rule here is a defect that actually happened, and each was caught by a
+human noticing rather than by anything automatic. Prose in
 AGENTS.md tells the next author what to do; this fails the build when they do
 not — and, more importantly, it applies to experiments that do not exist yet.
 
@@ -18,65 +18,62 @@ L4  every {placeholder} in a command must be a declared factor (or {bag} in a
     directory, which is how an action knows where to write a file of its own
     into the recording). (`{cf_name_placeholder}` was
     written by hand and would have raised at trial time, i.e. on the rig.)
-L4b (2026-11-04) the same for a campaign's own setup_steps (a reset step between
+L4b the same for a campaign's own setup_steps (a reset step between
     repeated trials): {factor} or {arg_<launch argument>}, never {bag}, because
     setup runs before the trial has a bag. Its `when` must be first, repeat or
     always, and so must an operator step's.
 L6  every experiment must declare verify_steps in runner.yaml, or say why it has
     none with `no_verify_steps: <reason>`. An action's exit code describes a
     process, only the recording describes the trial. (A latched e-stop produced
-    a "successful" trial with the robot stationary on the ground.) Until
-    2026-11-24 the rule read flight words in the action and in the factor
-    levels, so it bound only experiments that fly. A ground robot, an arm or a
-    vehicle moved by hand can fail to move in the same way, and the lint cannot
-    know from a declaration what moves, so the rule now binds every experiment
-    and the exception is a written reason.
+    a "successful" trial with the robot stationary on the ground.) A ground
+    robot, an arm or a vehicle moved by hand can fail to move in the same way
+    as a flying robot, and the lint cannot know from a declaration what moves,
+    so the rule binds every experiment and the exception is a written reason.
 L7  a command may not reference a script that does not exist.
     L4 and L7 also cover the commands only Explore runs: `explore.viewers`
-    (2026-10-17) and `explore.actions` (the run page's buttons).
+    and `explore.actions` (the run page's buttons).
 L8  a campaign's preflight_checklist must exist and be coherent. A campaign may
     declare its own T-0 gate; naming one that is missing or malformed would fail
     at T-0 on the rig, with the stack up and the operator waiting.
 L9  every record profile (and every record_profile factor level) must be a legal
     value of the metadata contract's enum. (a new replay profile was added to the
-    profiles and to the factor on 2026-08-03 but not to the contract, which would
-    have made every week-33 replay flight count as `unverified` rather than
-    `usable` and had the campaign ask for flights that already happened.)
+    profiles and to the factor but not to the contract, which would have made
+    every replay trial count as `unverified` rather than `usable` and had the
+    campaign ask for trials that already happened.)
 L10 every campaign must LOAD — or be refused only because it asks for a level
     the factor space declares `blocked:` — and must record every factor it sweeps
-    as a coverage axis of the metadata contract (the invariant plan and run enforce). (`icra_budget_latency_ab` swept
-    `latency_stamping: [off, on]` on a rig whose mocap path yields an age of
-    0.49 ms, which truncates to 0, so both arms were bit-identical firmware. The
-    factor is operator-applied, so nothing at the rig could refuse the trial and
-    three bags labelled `on` would have read as coverage forever. A level whose
+    as a coverage axis of the metadata contract (the invariant plan and run enforce). (A
+    campaign swept `latency_stamping: [off, on]` on a rig whose mocap path yields
+    an age of 0.49 ms, which truncates to 0, so both arms were bit-identical
+    firmware. The factor is operator-applied, so nothing at the rig could refuse
+    the trial and three bags labeled `on` would have read as coverage forever. A level whose
     apparatus does not exist is refused at plan time; this rule is what keeps
     that refusal a reviewed declaration instead of a broken file.)
 L12 a factor of `maps_to.kind: gate` (levels that bind, shadow or disable the
-    T-0 gate per trial, 2026-10-01, the SAC 2027 gate-effect experiment) is
+    T-0 gate per trial, for a gate-effect experiment) is
     allowed only in an experiment whose runner.yaml declares
     `simulation: true`. A shadow or disabled gate lets a trial proceed past a
     NO-GO, which is a measurement in simulation and a hazard on a robot. The
     runner refuses it at run time as well, and this rule refuses it at review time.
-    L4 also covers `metadata_probes` since the same date, because probes now
-    receive the trial's placeholders.
+    L4 also covers `metadata_probes`, because probes receive the trial's
+    placeholders.
 L13 a factor of `maps_to.kind: operator` (a level the operator realizes by
-    hand, such as the room's lighting, 2026-10-06, SAC 2027 framework paper)
-    must declare a `check` (a preflight check with per-level arguments, added
-    to every trial's T-0 gate) or an explicit `unchecked: <reason>`. Before
-    this, a level nothing could verify (`latency_stamping`, `scene`) read as
-    coverage on the word of whoever stood at the rig. In the paper's words: a
-    usable trial can carry a *silent error* (the realized condition differs from
-    the declared one) only in a factor that no check covers, so this rule makes
-    every such factor visible. Every factor `check`
+    hand, such as the room's lighting) must declare a `check` (a preflight
+    check with per-level arguments, added to every trial's T-0 gate) or an
+    explicit `unchecked: <reason>`. Without it, a level nothing can verify
+    (`latency_stamping`, `scene`) reads as coverage on the word of whoever stood
+    at the rig. A usable trial can carry a *silent error* (the realized
+    condition differs from the declared one) only in a factor that no check
+    covers, so this rule makes every such factor visible. Every factor `check`
     must also name a check script that exists, and once two levels both carry
     numeric `min`/`max` bands, the bands may not overlap: a check that passes
     both levels at once cannot tell a mismatched trial from a correct one.
-L14 every runner.yaml declares `simulation: true|false` explicitly (2026-10-06).
+L14 every runner.yaml declares `simulation: true|false` explicitly.
     Every trial records its `domain` (simulation or hardware) from that key,
     and the coverage view per condition counts the two domains apart. A
     missing key reads as hardware, which put an autopilot SITL demo's simulated
     trials in the hardware column until it was added.
-L15 a campaign's spoken cues (`voice_cues`, `voice_announce`, 2026-10-13) are
+L15 a campaign's spoken cues (`voice_cues`, `voice_announce`) are
     well formed (campaign_spec.voice_problems, also enforced by L10), every
     {placeholder} in their text is a declared factor, and no cue is planned at
     or after runner.yaml's `action_timeout_s`: the runner stops the timeline
@@ -230,19 +227,17 @@ def test_command_placeholders_are_declared_factors(experiment):
             launch_args |= set(factor.maps_to.get("names") or [factor.maps_to.get("name")])
     for where, template in command_templates(config) + probe_templates(config) + explore_templates(config):
         for placeholder in PLACEHOLDER.findall(template):
-            # A probe gets {bag} and {arg_*} like a verify step (2026-10-01).
+            # A probe gets {bag} and {arg_*} like a verify step.
             # Probes keep literal braces of their own (awk '{print $1}'), which
             # the runner leaves alone, so only identifiers that LOOK like
             # factor names are policed there.
             if where.startswith("metadata_probes") and placeholder in RECORDING_PLACEHOLDERS:
                 continue
             # The runner hands {bag} to the verify steps, to the action
-            # (trial_runner.action_command extra placeholders, 2026-08-13:
-            # a flight script is told where the trial's bag lives so it can
-            # write its flight-time commanded_waypoints.json beside it), and
-            # since 2026-08-18 to the AUX LAUNCHES, so a side process that
-            # records something about the trial can file it with the trial
-            # (sample_process_resources.py).
+            # (trial_runner.action_command extra placeholders: an action script
+            # is told where the trial's bag lives so it can write a file of its
+            # own beside it), and to the AUX LAUNCHES, so a side process that
+            # records something about the trial can file it with the trial.
             if placeholder in RECORDING_PLACEHOLDERS and (where == "action"
                                          or where.startswith("verify_steps")
                                          or where.startswith("aux_launches")):
@@ -336,7 +331,7 @@ def test_every_experiment_declares_a_verify_step(experiment):
 def test_commands_reference_scripts_that_exist(experiment):
     """L7 — a typo'd path fails on the rig, after the stack is up."""
     config = tr.RunnerConfig.load(experiment, EXPERIMENTS_ROOT)
-    # A campaign's own setup steps (2026-11-04) run on the rig too.
+    # A campaign's own setup steps run on the rig too.
     campaign_setup = [(f"{path.name}:setup_steps[{i}]", str(step.get("command", "")))
                       for path in campaigns_of(experiment)
                       for i, step in enumerate((yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -402,10 +397,10 @@ def test_campaigns_load_or_only_ask_for_a_blocked_level(experiment):
             f"campaign fails at the rig, not here. Fix it, or - if a level it needs is "
             f"genuinely unrunnable - declare that level `blocked:` in the factor space "
             f"with the reason, which refuses it at plan time and keeps this test green.")
-        # The invariant of the metadata contract (Eq. 1 of the SAC paper): every swept factor
-        # is recorded as a coverage axis. plan and run refuse a campaign that breaks it, and
-        # the paper says the linter checks it before any trial runs. It did not until
-        # 2026-11-25: a campaign that swept an unrecorded factor passed the lint.
+        # The invariant of the metadata contract: every swept factor is recorded as a
+        # coverage axis. plan and run refuse a campaign that breaks it, and the linter
+        # checks it before any trial runs, so a campaign that sweeps an unrecorded factor
+        # fails here and not at the rig.
         refusal = cs.contract_refusal(cs.build_campaign(path, EXPERIMENTS_ROOT), EXPERIMENTS_ROOT)
         assert refusal is None, f"{path.name}: {refusal}"
 
@@ -414,14 +409,13 @@ def test_every_record_profile_is_a_legal_metadata_level():
     """L9 - a record profile missing from the metadata contract invalidates every
     trial recorded on it.
 
-    The incident: a replay profile landed on 2026-08-03 in
-    record_profiles.PROFILES and in the record_profile FACTOR, but not in the
-    contract's enum. Nothing failed, and the failure would have been silent and
-    late: the week-33 flights would have recorded fine, then been counted
-    `unverified` rather than `usable` by trial_index, so campaign_plan would
-    report their cells as STILL TO FLY and the campaign would ask for flights
-    that already happened. Found on 2026-08-04 by a test that happened to fly a
-    replay trial through the runner, which is not a mechanism to rely on.
+    The failure: a new replay profile in record_profiles.PROFILES and in the
+    record_profile FACTOR, but not in the contract's enum. Nothing fails, and
+    the failure is silent and late: the trials record fine, then trial_index
+    counts them `unverified` rather than `usable`, so campaign_plan reports
+    their cells as still missing and the campaign asks for trials that already
+    happened. Only a test that happens to run a replay trial through the runner
+    would notice, which is not a mechanism to rely on.
 
     Both directions are checked, because either gap has the same consequence:
     a profile the recorder can produce, and a level a campaign can pin.

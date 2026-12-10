@@ -16,8 +16,8 @@ the command behind it. Nothing is launched, recorded or written: every stage is 
 form of its command. Exit code 0 means READY, 1 means NOT READY, 2 a usage error.
 
 It exists because the separate commands, plus the habit of running every test suite of
-the project to be sure, made "is the new experiment ready" a 15-minute question
-(2026-10-14). The stages here take seconds, and the full suites stay with CI.
+the project to be sure, make "is the new experiment ready" a 15-minute question.
+The stages here take seconds, and the full suites stay with CI.
 """
 from __future__ import annotations
 

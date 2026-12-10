@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Spoken operator cues: the client side (2026-10-13).
+"""Spoken operator cues: the client side.
 
-The laptop speaks, the trial runner does not: the runner lives in a dev
-container without audio (on the laptop or on the robot computer), so a cue travels as one
+The operator's computer speaks, the trial runner does not: the runner lives in a dev
+container without audio (on the operator's computer or on the robot computer), so a cue travels as one
 UDP datagram to a voice daemon on the machine with the speaker, which speaks it (with
 ``spd-say`` on Linux, for example). The package does not ship the daemon:
 https://lorite.github.io/robofacts/guides/spoken-cues/ says what it must do. This module
@@ -22,18 +22,19 @@ Two promises the trial depends on:
 Environment:
 
 * ``TRIALS_VOICE_HOST``: where the daemon listens (default ``127.0.0.1``, the
-  laptop's own container, which shares the host network). On the robot computer, the
-  laptop's address on the robot network, for example ``192.0.2.30``.
+  operator computer's own container, which shares the host network). On the robot
+  computer, the operator computer's address on the robot network, for example
+  ``192.0.2.30``.
 * ``TRIALS_VOICE_PORT``: default 47900.
 * ``TRIALS_VOICE=off`` (or 0, false, no): print only, send nothing.
   ``TRIALS_VOICE=on`` forces sending. Unset means on, EXCEPT inside a pytest
   run: the framework's own tests drive the runner with hardware-like configs,
-  and a test suite must never talk through the laptop speaker.
+  and a test suite must never talk through the operator's speaker.
 
 CLI::
 
-    python3 experiments/common/scripts/operator_voice.py "Recording. Keep still."
-    python3 experiments/common/scripts/operator_voice.py --check    # silent ping, exit 0 if the daemon answers
+    python3 -m robofacts.operator_voice "Recording. Keep still."
+    python3 -m robofacts.operator_voice --check    # silent ping, exit 0 if the daemon answers
 """
 
 from __future__ import annotations

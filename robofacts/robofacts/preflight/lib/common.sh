@@ -11,7 +11,7 @@
 # Exit code 2 is reserved for usage errors (bad arguments), which are also a
 # no-go: a check that cannot run has not passed.
 #
-# Design rules, all learned the hard way (2026-07-22 / 2026-07-23 incidents):
+# Design rules, each learned from an incident:
 #   - Every check samples FRESH data at run time. A check that passed minutes
 #     ago is worthless; T-0 means seconds before arming.
 #   - "Node is up" is never evidence. Measure the data actually flowing.

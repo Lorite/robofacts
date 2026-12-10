@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Print a campaign's operator_live_steps as TSV: index<TAB>title<TAB>run<TAB>text_b64.
 
-The in-flight handover tmux window (scripts/rig_live_steps.sh) is built from
-this output: one pane per step, the step's run command pre-typed and never
-executed. Steps without a run command are skipped here on purpose: they are
-prose for the runner narrative, not something a pane can pre-type.
+A terminal layout can build a tmux window from this output: one pane per
+step, the step's run command pre-typed and never executed. Steps without a
+run command are skipped here on purpose: they are prose for the runner
+narrative, not something a pane can pre-type.
 
 The title is the first line of the step's text, whitespace-squashed and
 truncated, because it becomes a tmux pane border label. text_b64 is the FULL
 step text base64-encoded, so the shell layer can display it in the pane
 without any quoting hazards (the text carries quotes, braces and newlines).
 
-``annotate()`` is the single extractor behind both surfaces: the cockpit's
+``annotate()`` is the single extractor behind both surfaces: a terminal layout's
 panes (via ``live_steps()`` / the TSV) and the web UI's live-steps panel
 import it, so which steps are runnable, what their pane-label title is and
 what one-liner gets pre-typed/copied can never differ between the two.

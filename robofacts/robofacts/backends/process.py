@@ -81,12 +81,12 @@ class ProcessRecorder:
                 options: Optional[Dict[str, Any]] = None) -> List[str]:
         """The recorder runs with the interpreter that runs ``trials`` (``sys.executable``).
 
-        It used to run with the ``python3`` on PATH. With pipx, or a virtual environment whose
+        The ``python3`` on PATH is not enough. With pipx, or a virtual environment whose
         ``trials`` is called without activating it, that interpreter has no robofacts:
-        ``trials validate`` said READY and every executed trial failed with "No module named
-        'robofacts'" and no recording (2026-11-25). A trial on another host runs this command
-        there, where the path of this interpreter usually does not exist: there ``python3``
-        runs the installed package, as before.
+        ``trials validate`` says READY and every executed trial fails with "No module named
+        'robofacts'" and no recording. A trial on another host runs this command there, where
+        the path of this interpreter usually does not exist: there ``python3`` runs the
+        installed package.
         """
         return ["sh", "-c", RECORDER_SCRIPT, "process_recorder", sys.executable,
                 "--out", str(directory), *[str(s) for s in sources]]

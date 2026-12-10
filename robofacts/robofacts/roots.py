@@ -1,10 +1,8 @@
 """Where the experiments live, and where the project is.
 
-The framework used to find its experiments root from its own file location
-(``experiments/common/scripts/`` is two levels below ``experiments/``) and the
-project root from a hardcoded dev-container path. Neither works once the code is
-an installed package, so every command resolves the two roots here, in this
-order (first answer wins):
+An installed package cannot find the experiments root from its own file
+location, and a hardcoded path fits one machine only, so every command resolves
+the two roots here, in this order (first answer wins):
 
 1. an explicit value: the ``--experiments-root`` / ``--project-root`` flag, or
    the argument a caller passes to a function,
@@ -72,8 +70,8 @@ def _project_file_in_force(start: Optional[PathLike]) -> Optional[Path]:
     at or above ``start``. Without ``start``, the nearest one at or above
     ``$TRIALS_EXPERIMENTS_ROOT`` when that is set and has one, else at or above the working
     directory: the settings belong to the project whose experiments are in force, not to
-    the project around the working directory (found 2026-11-25: a gate started from inside
-    another project read that project's ``adapters:``)."""
+    the project around the working directory (otherwise a gate started from inside another
+    project reads that project's ``adapters:``)."""
     env_root = os.environ.get(ENV_PROJECT_ROOT)
     if env_root and (Path(env_root).expanduser() / PROJECT_FILE).is_file():
         return (Path(env_root).expanduser() / PROJECT_FILE).resolve()
@@ -132,9 +130,9 @@ def project_root(explicit: Optional[PathLike] = None, *,
     parent of the experiments root.
 
     The trials.yaml is the one of the given experiments root when ``start`` is not given:
-    the project whose experiments run, not the project around the working directory. Before
-    the second review of 2026-11-25, ``trials ui --experiments-root X`` and ``trials roots``
-    started inside another project took that project's root and backend."""
+    the project whose experiments run, not the project around the working directory.
+    Otherwise ``trials ui --experiments-root X`` and ``trials roots`` started inside another
+    project would take that project's root and backend."""
     if explicit:
         return Path(explicit).expanduser().resolve()
     env = os.environ.get(ENV_PROJECT_ROOT)
@@ -152,7 +150,7 @@ def project_settings(start: Optional[PathLike] = None) -> dict:
     """The project's settings: every key of the nearest ``trials.yaml`` (at or above
     ``start``, default the working directory, or the file at ``$TRIALS_PROJECT_ROOT``)
     besides the two roots. Empty when there is no project file. A project keeps here
-    what used to be a lab constant in the code: ``stop_latch`` (the path every stop
+    what would otherwise be a constant in the code: ``stop_latch`` (the path every stop
     command writes first) and ``record_profiles`` (the robot, camera and node names the
     named record profiles are built from)."""
     project_file = _project_file_in_force(start)

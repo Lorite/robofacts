@@ -103,7 +103,7 @@ class Ros2Recorder:
     def after_trial(self, directory: Path, target: Any, hooks: Any, project_root: Path, *,
                     reduced: bool = True) -> None:
         """``rosout.txt`` beside the bag, on the host that holds it and before the slim
-        copy, which carries it (2026-10-14). Then the slim copy and the trial's stills."""
+        copy, which carries it. Then the slim copy and the trial's stills."""
         export_rosout(directory, target, hooks, project_root)
         # Leave a slim, transferable copy. Never fatal: the trial has flown.
         if reduced:

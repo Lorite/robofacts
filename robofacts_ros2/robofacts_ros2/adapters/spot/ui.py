@@ -8,8 +8,8 @@ def lease_owners(output: str) -> Optional[List[Dict[str, str]]]:
     """Who holds each lease resource, from an action that echoes a Spot ``LeaseArray``.
 
     The ``lease`` action prints ``ros2 topic echo .../status/leases --once``. Read raw, the
-    owner of the body lease is about the 26th line, and on 2026-08-10 the tablet held it
-    through four trials without anybody seeing it. So the page states it in one line.
+    owner of the body lease is about the 26th line, and the tablet can hold it through several
+    trials without anybody seeing it (2026-08-10). So the page states it in one line.
     Returns None when the output holds no lease message, so other actions are unchanged.
     """
     import yaml
