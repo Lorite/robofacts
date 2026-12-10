@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A factor that is recorded but does not narrow coverage (2026-12-10): `coverage: any` in `factors.yaml`. Every trial still records the factor's level, but a campaign whose file names the factor in neither `sweep` nor `fixed` counts the trials of every level, also when `--set` pins the factor to record which level a new trial realizes. The first user is a lab's `drone_unit`, two identical airframes that may both fly a campaign. `coverage: match`, the default, keeps the old matching. `Campaign.file_named` holds the factors the campaign file itself names, before any `--set`.
+
 ## 0.1.2 (2026-11-27)
 
 - A documentation site (2026-11-26): https://lorite.github.io/robofacts/, built with MkDocs and Material from `docs/` and published on GitHub Pages by `.github/workflows/docs.yaml` (every push and pull request builds it with `--strict`, a push to `main` publishes it). The long README is split into 52 small pages (getting started, concepts, guides, backends, reference), which link to each other with wikilinks (`[[page]]`, resolved by file name with `mkdocs-obsidian-bridge`, so a broken link fails the build). The reference of the commands, the lint rules and the gate checks is generated from the code by `tools/gen_docs_reference.py`, and `robofacts_ros2/test/test_docs_reference_is_current.py` fails when a committed page is stale. The README now points to the site. `setup.py` names the site as the project's documentation, which the PyPI page shows from the next release. The test that no lab name reaches the packages also scans `docs/`, `mkdocs.yml` and `tools/`.

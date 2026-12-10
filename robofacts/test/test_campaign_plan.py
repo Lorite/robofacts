@@ -275,3 +275,53 @@ def test_cli_reports_a_bad_campaign_cleanly(root, capsys):
     bad.write_text("experiment: expA\nsweep: {trajectory: [teleport]}\n", encoding="utf-8")
     assert cp.main([str(bad), "--experiments-root", str(root)]) == 2
     assert "ERROR" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- #
+# coverage: any (2026-12-10): a recorded factor that does not narrow the match
+# --------------------------------------------------------------------------- #
+UNIT = """
+  unit:
+    levels: [u1, u2]
+    default: u1
+    metadata_key: unit
+    maps_to: {kind: internal}
+    coverage: any
+"""
+
+
+@pytest.fixture
+def unit_root(root: Path) -> Path:
+    cfg = root / "common" / "config" / "factors.yaml"
+    cfg.write_text(cfg.read_text(encoding="utf-8") + UNIT, encoding="utf-8")
+    return root
+
+
+@pytest.mark.ros2
+def test_coverage_any_counts_trials_of_every_level_when_the_campaign_does_not_name_it(unit_root):
+    add_trial(unit_root, "expA", "t1", dict(GOOD, trajectory="hover", unit="u1"))
+    add_trial(unit_root, "expA", "t2", dict(GOOD, trial_id="b", trajectory="hover", unit="u2"))
+    hover = next(c for c in plan_for(unit_root).cells if c.values["trajectory"] == "hover")
+    assert hover.usable == 2 and hover.needed() == 1
+    # the same with the other level set on the command line (the operator records
+    # which unit flies): the plan still counts both
+    hover = next(c for c in plan_for(unit_root, ["unit=u2"]).cells if c.values["trajectory"] == "hover")
+    assert hover.usable == 2
+
+
+@pytest.mark.ros2
+def test_coverage_any_still_matches_when_the_campaign_names_the_factor(unit_root):
+    (unit_root / "expA" / "campaigns" / "c.yaml").write_text(CAMPAIGN + "fixed:\n  unit: u2\n", encoding="utf-8")
+    add_trial(unit_root, "expA", "t1", dict(GOOD, trajectory="hover", unit="u1"))
+    add_trial(unit_root, "expA", "t2", dict(GOOD, trial_id="b", trajectory="hover", unit="u2"))
+    hover = next(c for c in plan_for(unit_root).cells if c.values["trajectory"] == "hover")
+    assert hover.usable == 1
+
+
+def test_coverage_match_is_the_default_and_a_typo_is_refused(root):
+    campaign = cs.load_campaign(root / "expA" / "campaigns" / "c.yaml", root, [])
+    assert campaign.factors["trajectory"].coverage == "match"
+    cfg = root / "common" / "config" / "factors.yaml"
+    cfg.write_text(cfg.read_text(encoding="utf-8") + UNIT.replace("coverage: any", "coverage: anything"), encoding="utf-8")
+    with pytest.raises(cs.SpecError, match="coverage"):
+        cs.load_campaign(root / "expA" / "campaigns" / "c.yaml", root, [])

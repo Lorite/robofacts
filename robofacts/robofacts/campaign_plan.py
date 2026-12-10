@@ -145,13 +145,21 @@ def _match_keys(campaign: cs.Campaign) -> Tuple[Dict[str, str], List[str]]:
     its default, so a trial recorded at another level of it is not this
     campaign's trial (2026-10-21: ``combined_map`` names no ``world`` and claimed
     the industrial-world flights). Unmatchable factors are reported only when
-    the campaign names them, since only then could they narrow the match."""
+    the campaign names them, since only then could they narrow the match.
+
+    A factor declared ``coverage: any`` takes part only when the campaign FILE
+    names it: otherwise every level it was recorded at covers the cell, also
+    when ``--set`` pins it to record which level a trial realizes (2026-12-10,
+    ``drone_unit``, two identical airframes)."""
     mapping: Dict[str, str] = {}
     unmatchable: List[str] = []
     considered = set(campaign.sweep) | set(campaign.fixed)
+    file_named = set(campaign.file_named) if campaign.file_named is not None else considered
     for name in sorted(campaign.factors):
         factor = campaign.factors[name]
         if factor.metadata_key:
+            if factor.coverage == "any" and name not in file_named:
+                continue   # recorded, but this campaign accepts every level of it
             mapping[name] = factor.metadata_key
         elif name in considered:
             # Not fatal: it just cannot narrow the match, so the cell will match

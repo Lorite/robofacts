@@ -44,6 +44,7 @@ factors:
 | `blocked` | mapping | no | empty | A level to the reason why it cannot run now. A campaign that asks for a blocked level is refused. The reason must not be empty, and the default level cannot be blocked. |
 | `check` | mapping | no | none | A gate check that confirms the level of each trial. See the section below. |
 | `unchecked` | string | no | empty | Why a factor of kind `operator` has no check. A factor may not declare both `check` and `unchecked`. |
+| `coverage` | `match` or `any` | no | `match` | How a campaign's plan matches the level a trial recorded. `match`: a trial covers a cell only at the cell's level, also when the campaign does not name the factor (the cell then holds its default). `any`: the trial still records its level, but a campaign whose file names the factor in neither `sweep` nor `fixed` accepts every level, also when `--set` pins it (the operator records which level a trial realizes). For a factor that describes the apparatus without changing the condition under test, such as which of two identical airframes flew. A campaign file that names the factor still matches it. |
 | `domain` | mapping | no | empty | A level to `simulation` or `hardware`, for a level that decides the domain of the trial. The other levels follow `simulation` in `runner.yaml`. |
 
 ## The kinds of `maps_to`

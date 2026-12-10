@@ -66,6 +66,8 @@ CHECK_RESERVED = {"script", "args", "per_level", "realized", "text", "hard", "ca
 #: `simulation: true`, or when one of its factor levels declares the trial
 #: simulated (a swarm server's `backend: sim`), else `hardware`.
 DOMAINS = ("simulation", "hardware")
+#: How a campaign's plan matches a factor's recorded level (``Factor.coverage``).
+COVERAGE_MODES = ("match", "any")
 
 #: What a campaign does with its factors' checks. `binding`: the checks join
 #: the T-0 gate (the default). `calibration`: they are MEASURED instead (the
@@ -144,6 +146,16 @@ class Factor:
     #: the trial's domain (a swarm server's `backend: sim` runs no hardware in an
     #: experiment that otherwise flies). Levels not named follow runner.yaml.
     domain: Dict[Any, str] = field(default_factory=dict)
+    #: How a campaign's plan matches this factor (2026-12-10). ``match``, the
+    #: default: a trial covers a cell only at the cell's level, also when the
+    #: campaign does not name the factor (it is then planned at its default).
+    #: ``any``: every trial still records its level, but a campaign that names
+    #: the factor in neither ``sweep`` nor ``fixed`` accepts trials of every
+    #: level. For a factor that describes the apparatus without changing the
+    #: condition under test, such as which of two identical airframes flew (the
+    #: first user: ``drone_unit``, "it can also be the previous drone"). A
+    #: campaign that names the factor still matches it.
+    coverage: str = "match"
 
     def is_default(self, value: Any) -> bool:
         return value == self.default
@@ -244,13 +256,17 @@ def _load_factor_file(path: Path) -> Dict[str, Factor]:
         if check and unchecked:
             raise SpecError(f"{path}: factor {name!r} declares both `check` and `unchecked`. "
                             f"Keep the one that is true")
+        coverage = str(spec.get("coverage") or "match").strip()
+        if coverage not in COVERAGE_MODES:
+            raise SpecError(f"{path}: factor {name!r} `coverage` is {coverage!r} "
+                            f"(known: {', '.join(COVERAGE_MODES)})")
         out[name] = Factor(
             name=name, levels=list(levels), default=default,
             describe=str(spec.get("describe", "")).strip(),
             metadata_key=spec.get("metadata_key"), maps_to=maps_to,
             aliases={k: list(v) for k, v in aliases.items()},
             blocked={k: str(v).strip() for k, v in blocked.items()},
-            check=check, unchecked=unchecked, domain=dict(domain),
+            check=check, unchecked=unchecked, domain=dict(domain), coverage=coverage,
         )
     return out
 
@@ -720,6 +736,12 @@ class Campaign:
     #: one moment, an absent key keeps its default).
     voice_announce: Any = None
     source: Optional[Path] = None
+    #: The factors the campaign FILE names in ``sweep`` or ``fixed``, before any
+    #: ``--set`` (2026-12-10). A factor with ``coverage: any`` narrows the plan
+    #: only when the file names it: a ``--set`` of it records the level a trial
+    #: realizes (which airframe flew), it does not ask for a narrower count.
+    #: None (a Campaign built by hand) means: every factor in sweep and fixed.
+    file_named: Optional[List[str]] = None
 
     def repetitions_for(self, values: Dict[str, Any]) -> int:
         for entry in self.repetitions_where:
@@ -771,6 +793,7 @@ def _build_campaign(path: Path, experiments_root: Optional[Path] = None,
     factors = load_factors(experiment, experiments_root)
     sweep = {k: (v if isinstance(v, list) else [v]) for k, v in (raw.get("sweep") or {}).items()}
     fixed = dict(raw.get("fixed") or {})
+    file_named = sorted(set(sweep) | set(fixed))
 
     for name, value in parse_overrides(overrides or []).items():
         # A --set value arrives as text; a YAML level may be an int or a bool. Match
@@ -813,6 +836,7 @@ def _build_campaign(path: Path, experiments_root: Optional[Path] = None,
                           if raw.get("voice_cues") is not None else [])),
         voice_announce=raw.get("voice_announce"),
         source=Path(path),
+        file_named=file_named,
     )
     return campaign
 
