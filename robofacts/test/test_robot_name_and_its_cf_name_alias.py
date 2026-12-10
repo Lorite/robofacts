@@ -8,6 +8,7 @@ written with `robot_name`.
 """
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
 
@@ -100,7 +101,9 @@ def _plan_and_dry_run(root: Path, monkeypatch, capsys, key: str, runner_key: str
     campaign = str(experiments / "plant" / "campaigns" / "rates.yaml")
     assert cp.main([campaign, "--experiments-root", str(experiments)]) == 0
     assert tr.main([campaign, "--experiments-root", str(experiments)]) == 0
-    return capsys.readouterr().out.replace(str(root), "<root>")
+    # The recording directories carry the second of the run, and the two runs may fall into
+    # different seconds: compare everything else.
+    return re.sub(r"\d{8}T\d{6}", "<stamp>", capsys.readouterr().out.replace(str(root), "<root>"))
 
 
 def test_an_old_cf_name_project_plans_and_dry_runs_like_its_robot_name_twin(tmp_path, monkeypatch, capsys):
