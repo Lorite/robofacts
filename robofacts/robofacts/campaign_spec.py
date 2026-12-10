@@ -152,9 +152,8 @@ class Factor:
     #: ``any``: every trial still records its level, but a campaign that names
     #: the factor in neither ``sweep`` nor ``fixed`` accepts trials of every
     #: level. For a factor that describes the apparatus without changing the
-    #: condition under test, such as which of two identical airframes flew (the
-    #: first user: ``drone_unit``, "it can also be the previous drone"). A
-    #: campaign that names the factor still matches it.
+    #: condition under test, such as which of two identical robots ran the
+    #: trial. A campaign that names the factor still matches it.
     coverage: str = "match"
 
     def is_default(self, value: Any) -> bool:
@@ -739,7 +738,8 @@ class Campaign:
     #: The factors the campaign FILE names in ``sweep`` or ``fixed``, before any
     #: ``--set`` (2026-12-10). A factor with ``coverage: any`` narrows the plan
     #: only when the file names it: a ``--set`` of it records the level a trial
-    #: realizes (which airframe flew), it does not ask for a narrower count.
+    #: realizes (which of two identical robots ran it), it does not ask for a
+    #: narrower count.
     #: None (a Campaign built by hand) means: every factor in sweep and fixed.
     file_named: Optional[List[str]] = None
 

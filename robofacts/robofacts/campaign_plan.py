@@ -149,8 +149,8 @@ def _match_keys(campaign: cs.Campaign) -> Tuple[Dict[str, str], List[str]]:
 
     A factor declared ``coverage: any`` takes part only when the campaign FILE
     names it: otherwise every level it was recorded at covers the cell, also
-    when ``--set`` pins it to record which level a trial realizes (2026-12-10,
-    ``drone_unit``, two identical airframes)."""
+    when ``--set`` pins it to record which level a trial realizes (for
+    example, which of two identical robots ran the trial)."""
     mapping: Dict[str, str] = {}
     unmatchable: List[str] = []
     considered = set(campaign.sweep) | set(campaign.fixed)

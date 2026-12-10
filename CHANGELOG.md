@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A factor that is recorded but does not narrow coverage (2026-12-10): `coverage: any` in `factors.yaml`. Every trial still records the factor's level, but a campaign whose file names the factor in neither `sweep` nor `fixed` counts the trials of every level, also when `--set` pins the factor to record which level a new trial realizes. The first user is a lab's `drone_unit`, two identical airframes that may both fly a campaign. `coverage: match`, the default, keeps the old matching. `Campaign.file_named` holds the factors the campaign file itself names, before any `--set`.
+- A factor that is recorded but does not narrow coverage (2026-12-10): `coverage: any` in `factors.yaml`. Every trial still records the factor's level, but a campaign whose file names the factor in neither `sweep` nor `fixed` counts the trials of every level, also when `--set` pins the factor to record which level a new trial realizes. For example, which of two identical robots ran the trial, when either may run the campaign. `coverage: match`, the default, keeps the old matching. `Campaign.file_named` holds the factors the campaign file itself names, before any `--set`.
 
 ## 0.1.2 (2026-11-27)
 
