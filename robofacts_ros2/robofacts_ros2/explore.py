@@ -1045,7 +1045,7 @@ def run_explore(campaign: "cs.Campaign", config: tr.RunnerConfig, experiments_ro
             procs[f"viewer:{name}"] = hooks.start_background(cmd, target, cwd=cwd, label=name)
         print(tr._c("32;1", f"[explore] READY - open Foxglove on {info['url']}"))
         if info["tunnel"]:
-            print(f"[explore]   first, on the laptop: {info['tunnel']}")
+            print(f"[explore]   first, on your own computer: {info['tunnel']}")
         print(f"[explore]   Foxglove: Open connection -> Foxglove WebSocket -> {info['url']}")
         print(f"[explore]   {s.describe()}")
         print("[explore]   stop with Ctrl-C (or Stop on the run page); the stack comes down then")

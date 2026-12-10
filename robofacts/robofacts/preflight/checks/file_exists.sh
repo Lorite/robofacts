@@ -5,7 +5,7 @@
 # only shows up as an opaque vendor-node failure minutes into a session:
 # TensorRT .plan engines, prepared meshes, calibration maps, driver configs.
 #
-#   file_exists.sh path=/ssd/engines/refine.plan [min_mb=1] [label=refine engine]
+#   file_exists.sh path=/data/models/detector.plan [min_mb=1] [label=detector engine]
 source "${PF_LIB:-$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh}"
 PF_HELP="file_exists.sh path=<path> [min_mb=0] [label=<human name>] [required=true]"
 pf_parse_args "$@"

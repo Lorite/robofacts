@@ -2301,9 +2301,10 @@ def shut_down(runs_mgr: Optional["RunManager"], cause: BaseException) -> int:
     if runs_mgr is not None and runs_mgr.busy():
         print("\nWARNING: a campaign run was ACTIVE. Its remote processes may have "
               "been orphaned or cut mid-trial by this exit.\n"
-              "  - if a drone is airborne: scripts/estop.sh\n"
-              "  - before the next trial:  the runner's kill_stale_rig step will "
-              "clean the rig, or run ./scripts/kill_ros.sh yourself", file=sys.stderr)
+              "  - if a robot is still moving: trials tool estop.sh\n"
+              "  - before the next trial: the setup steps of runner.yaml clean up, or "
+              "run the backend's clean-up tool yourself (trials tool --help lists it)",
+              file=sys.stderr)
         return 1
     print(f"\nUI shut down cleanly ({name}), port released.", file=sys.stderr)
     return 0

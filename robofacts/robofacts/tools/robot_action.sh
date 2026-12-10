@@ -2,25 +2,25 @@
 # =============================================================================
 # Run one DECLARED operator action on one robot, from anywhere
 # =============================================================================
-# The actuation sibling of estop.sh (2026-08-10): posture and status commands
+# The actuation sibling of estop.sh: posture and status commands
 # (stand, sit, stow, lease, ...) declared per robot in robots.yaml `actions:`.
-# Same philosophy as the stops — a NARROW ALLOWLIST: this script runs exactly
-# what the config enumerates and nothing else, so the CLI, the web UI and any
-# future rqt frontend cannot drift apart.
+# Same philosophy as the stops, a NARROW ALLOWLIST: this script runs exactly
+# what the config enumerates and nothing else, so the command line and the web
+# interface cannot drift apart.
 #
-#   ./scripts/robot_action.sh quadruped ready          # claim + power + stand + arm carry
-#   ./scripts/robot_action.sh quadruped sit
-#   ./scripts/robot_action.sh quadruped lease          # who holds the body lease
-#   ./scripts/robot_action.sh --list              # everything configured
-#   ./scripts/robot_action.sh --dry-run quadruped sit  # print the wrapped command
-#   ./scripts/robot_action.sh --host-level laptop quadruped sit
+#   trials tool robot_action.sh quadruped ready          # claim + power + stand + arm carry
+#   trials tool robot_action.sh quadruped sit
+#   trials tool robot_action.sh quadruped lease          # who holds the body lease
+#   trials tool robot_action.sh --list              # everything configured
+#   trials tool robot_action.sh --dry-run quadruped sit  # print the wrapped command
+#   trials tool robot_action.sh --host-level laptop quadruped sit
 #
-# The host is resolved like estop.sh's (2026-11-16): --host-level, else the
+# The host is resolved like estop.sh's: --host-level, else the
 # running hardware trial of this machine, else the robot's host_level.
 #
-# ⚠️ Actions that CLAIM the lease (ready/stand) trip the observer's hijack
-# policy if its node is already up — see the caution in robots.yaml. Keep the
-# tablet app closed during rig sessions.
+# An action that CLAIMS a resource of the robot (a lease, a control token) takes
+# it from whoever holds it, a running node or a handheld controller. Say so in
+# the action's description in robots.yaml.
 # =============================================================================
 
 set -uo pipefail
@@ -50,7 +50,7 @@ DRY_RUN=0
 LIST=0
 TIMEOUT=90
 
-usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 ARGS=()
 while [ $# -gt 0 ]; do

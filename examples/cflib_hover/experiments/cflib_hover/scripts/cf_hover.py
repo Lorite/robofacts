@@ -9,8 +9,8 @@ In order:
    the radio link does not come up, no Flow deck is detected, the battery is below
    ``min_vbat``, the estimator does not settle after its reset, no state sample has arrived,
    or the estimated ground position is more than ``ground_guard_m`` from the origin.
-2. The lab's two-stage takeoff (2026-11-04, after Flow-only takeoffs that tilted and one that
-   flew away): flow off on the floor (``motion.disable`` 1), ``stage1_m`` in ``stage1_s``,
+2. A two-stage takeoff (Flow-only takeoffs tilted, and one flew away):
+   flow off on the floor (``motion.disable`` 1), ``stage1_m`` in ``stage1_s``,
    flow back on once the estimate passes ``flow_on_m`` (or at the end of the stage), then
    the climb to ``height_m``.
 3. Holds for ``--hover-s`` and LANDS (``land_m`` in ``land_s``) on SIGINT, SIGTERM, SIGHUP or
@@ -45,7 +45,7 @@ OK_RC, ERROR_RC, REFUSED_RC, STOP_RC, GEOFENCE_RC, STALE_RC = 0, 1, 2, 5, 6, 7
 POLL_S = 0.02
 #: The signals that land the drone. The default action of SIGHUP and SIGQUIT ends the process at
 #: once, in the air. A closed terminal, a killed tmux pane or a lost ssh session sends SIGHUP,
-#: and Ctrl+\ sends SIGQUIT (2026-11-25).
+#: and Ctrl+\ sends SIGQUIT.
 LANDING_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
 
 
@@ -221,9 +221,9 @@ def fly(drone, cfg: Dict, hover_s: float, stop: Stop, log: JsonlLog) -> tuple:
         if armed:
             come_down(drone, cfg, stop, log, reason or "error")
             attempt(log, "disarm", drone.arm, False)
-    # An operator stop aborts the trial, also when the latch line came during the landing. Before
-    # 2026-11-25 such a line cut the motors or was ignored, and the run still exited 0, so the
-    # trial counted.
+    # An operator stop aborts the trial, also when the latch line came during the landing.
+    # Otherwise such a line would cut the motors or be ignored, the run would exit 0, and the
+    # trial would count.
     latched = stop.latched()
     if latched and rc != STOP_RC:
         reason, rc = f"{reason or 'error'}, then {latched}", STOP_RC

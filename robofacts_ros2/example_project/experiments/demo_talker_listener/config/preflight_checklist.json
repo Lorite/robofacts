@@ -7,11 +7,11 @@
   "variables": {},
   "checklist": [
     {
-      "text": "[HARD] The kernel can give CycloneDDS the receive buffer its config demands. net.core.rmem_max is NOT persistent across reboots; when it reverts, EVERY node dies at rmw_create_node and the rest of this gate reports symptoms instead of the cause (2026-08-19).",
+      "text": "[HARD] The kernel can give CycloneDDS the receive buffer that its config requests. net.core.rmem_max is not persistent across reboots: when it reverts, every node fails at rmw_create_node, and the rest of this gate reports symptoms instead of the cause.",
       "check": "dds_socket_buffer"
     },
     {
-      "text": "[HARD] No leftover talker from a previous run: exactly this trial's talker binary is running (the gate runs after the launch since 2026-07-29, so the pattern names the binary, lib/demo_nodes_cpp/talker; the plain 'demo_nodes_cpp' also matched the `ros2 run` wrapper and refused every trial, found by the E3 execution on 2026-10-02).",
+      "text": "[HARD] No leftover talker from a previous run: exactly this trial's talker binary is running. The gate runs after the launch, so the pattern names the binary, lib/demo_nodes_cpp/talker: the plain 'demo_nodes_cpp' also matches the `ros2 run` wrapper and would refuse every trial.",
       "check": "ros_clean_slate",
       "args": {"pattern": "demo_nodes_cpp/talker", "max_each": "1"}
     },

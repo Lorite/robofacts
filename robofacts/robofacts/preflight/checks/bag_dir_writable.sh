@@ -11,7 +11,7 @@
 # Cheap to check, and it fails in the one second before the robot moves rather
 # than after a flight that cannot be recovered.
 #
-#   bag_dir_writable.sh path=/workspaces/.../experiments/<exp>/bags [label=bags]
+#   bag_dir_writable.sh path=<project>/experiments/<exp>/bags [label=bags]
 #
 # A path that does not exist yet passes when its nearest existing parent is
 # writable (the recorder creates it), and fails when that parent is not.

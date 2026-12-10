@@ -6,8 +6,8 @@ L2  a launch_arg factor must name an argument the launch file declares.
     (`trajectory` was mapped to a launch_arg this launch does not have; ros2
     launch rejects unknown arguments, so every trial would have failed.)
 L5  a campaign's pre-flight operator_steps must not start ROS processes: a
-    trial's setup steps tear down the previous stack first (scripts/kill_ros.sh,
-    which matches /opt/ros/ and any *_ws/install/, or an experiment's own stop
+    trial's setup steps tear down the previous stack first (the clean-slate tool
+    kill_ros.sh, which matches /opt/ros/ and any *_ws/install/, or an experiment's own stop
     script), so anything the operator starts beforehand is killed by the trial
     it was started for. Such things belong in aux_launches, or in
     operator_live_steps.
@@ -80,7 +80,7 @@ def test_pre_flight_operator_steps_do_not_start_ros_processes(experiment):
             assert not STARTS_ROS_PROCESS.search(str(step)), (
                 f"{path.name}: an operator_step starts a ROS process:\n  {str(step)[:120]}\n"
                 f"A trial's setup steps tear down the previous stack before the launch "
-                f"(scripts/kill_ros.sh matches /opt/ros/ and any *_ws/install/), so it would "
+                f"(the clean-slate tool kill_ros.sh matches /opt/ros/ and any *_ws/install/), so it would "
                 f"be killed by the very trial it was started for. Put it in aux_launches "
                 f"(the runner starts it) or operator_live_steps (started while the trial "
                 f"runs)")

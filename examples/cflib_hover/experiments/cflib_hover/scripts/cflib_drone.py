@@ -172,7 +172,7 @@ class CflibDrone:
 
 
 def power_cycle(uri: str) -> None:
-    """Cut the STM32 power for 2 s through the radio chip, as the lab's reset does. It clears
+    """Cut the STM32 power for 2 s through the radio chip, a reset without touching the drone. It clears
     log blocks that a crashed earlier session left streaming, and a stuck flow sensor."""
     from cflib.utils.power_switch import PowerSwitch
     ps = PowerSwitch(uri)

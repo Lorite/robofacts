@@ -31,7 +31,7 @@ def battery(drone, cfg) -> tuple:
 
 def flow_deck(drone, cfg) -> tuple:
     """The deck is detected, and its sensor sees texture: median motion.squal over 2 s. A stuck
-    sensor passes the boot self-test (the lab, 2026-11-04), so the deck flag alone is not enough."""
+    sensor passes the boot self-test, so the deck flag alone is not enough."""
     if not drone.has_flow_deck():
         return 1, "FAIL: no Flow deck detected (deck.bcFlow2 is not 1)"
     squal = []

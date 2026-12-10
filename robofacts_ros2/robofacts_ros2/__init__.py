@@ -77,12 +77,12 @@ SEQUENTIAL_CHECKS = {
         "command line holds the pattern (a file_exists path that names the same binary) "
         "would count as a leftover"),
     "rigidbody_continuity": (
-        "its entries share one capture file per topic (/tmp/pf_rbc_<uid>_<topic>.cap, "
-        "2026-08-19): the first entry captures and its siblings reuse the frames, so two "
+        "its entries share one capture file per topic (/tmp/pf_rbc_<uid>_<topic>.cap): "
+        "the first entry captures and its siblings reuse the frames, so two "
         "entries at once would truncate each other's capture"),
     "rigidbody_near": (
         "one `ros2 topic echo --once` on the same NamedPoseArray topic that "
-        "rigidbody_continuity captures (2026-10-29): on the rig only the first echo on a "
+        "rigidbody_continuity captures: in practice only the first echo on a "
         "topic reliably attaches within the window, so it must not race that capture"),
 }
 

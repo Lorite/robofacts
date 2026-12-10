@@ -3179,8 +3179,9 @@ def _voice_preflight(campaign: "cs.Campaign", config: RunnerConfig, *, execute: 
     if execute and voice.enabled() and not voice.check(timeout_s=1.0):
         host, port = voice.target()
         print(_c("33;1", f"[runner] voice: no daemon answered at {host}:{port}. The cues are "
-                         f"printed only. Start the operator-voice daemon on the laptop "
-                         f"(scripts/AGENTS.md), or set {voice.ENV_HOST}"))
+                         f"printed only. Start a voice daemon on the computer with the speaker "
+                         f"(https://lorite.github.io/robofacts/guides/spoken-cues/), or set "
+                         f"{voice.ENV_HOST}"))
 
 
 # --------------------------------------------------------------------------- #
@@ -3240,10 +3241,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="the default: child process output (stack, aux, recorder) goes "
                          "only to the run log, and the terminal keeps the campaign "
                          "narrative (gate verdicts, trial status, dwell countdown, verify "
-                         "results). The cockpit's log pane follows the full run log.")
+                         "results). The run log keeps everything.")
     ap.add_argument("--verbose-stack", dest="quiet_stack", action="store_false",
                     help="also print the child process output (stack, aux, recorder) in "
-                         "the terminal, as the runner did by default before 2026-12-09.")
+                         "the terminal.")
     ap.add_argument("--gate-override", metavar="REASON",
                     help="proceed past a FAILED T-0 gate. The reason and the "
                          "failed checks are stamped into trial_metadata.json forever "
@@ -3251,7 +3252,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "passes a failed [HARD] item or a factor check that did not pass.")
     ap.add_argument("--no-voice", action="store_true",
                     help="print the spoken cues but send none (sets TRIALS_VOICE=off for "
-                         "this run and its child processes). Cues go to the laptop's voice "
+                         "this run and its child processes). Cues go to the operator's voice "
                          "daemon at TRIALS_VOICE_HOST:TRIALS_VOICE_PORT, default "
                          "127.0.0.1:47900. See "
                          "https://lorite.github.io/robofacts/guides/spoken-cues/.")

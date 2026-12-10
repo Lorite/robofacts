@@ -1,29 +1,27 @@
-# Shared core of the trial-metadata contract .
+# Shared core of the trial-metadata contract.
 #
 # Every recorded trial must carry these, whatever the experiment. Per-experiment
 # additions live in experiments/<name>/config/trial_metadata_schema.yaml and are
-# merged on top of this file — the same common/ + <name>/ split the pre-flight
+# merged on top of this file: the same common/ + <name>/ split that the gate
 # checklists use, where the file is the contract and a test enforces it.
 #
-# Why this exists: an index is only as trustworthy as its metadata, and an audit
-# of 179 existing trials found real holes — battery_start_v null on 34 of 37
-# position-only trials, demo_name null on 6 fiducial-detector bags, aborted null on 2 quadruped
-# bags. A coverage grid built on those looks authoritative while being wrong.
+# Why this exists: an index is only as trustworthy as its metadata. A field that
+# is null in some trials (a battery voltage, a variant name, the abort flag) makes
+# a coverage grid look authoritative while it is wrong.
 #
-# Recovered values are marked, always (2026-08-05). A field this contract makes
-# required is required of every trial ever recorded, including the ones flown
-# before the field existed, so a good flight can start reading `unverified` and
-# its campaign cell can start asking for a flight that already happened. When
-# such a field can be PROVEN from the recorded bag,
-# `common/scripts/backfill_trial_metadata.py` fills it and stamps the proof in a
-# `_backfilled` block next to it:
+# Recovered values are marked, always. A field this contract makes required is
+# required of every trial ever recorded, including the ones recorded before the
+# field existed, so a good trial can start reading `unverified` and its campaign
+# cell can start asking for a trial that already happened. When such a field can
+# be PROVEN from the recording, a backfill script of the project may fill it, and
+# it stamps the proof in a `_backfilled` block next to it:
 #
 #   "altitude": "1.0",
 #   "_backfilled": {"altitude": {"value": "1.0", "recovered_at": "...",
-#                                "by": "...backfill_trial_metadata.py",
-#                                "source": "bag:/log",
-#                                "evidence": ["[DroneAPI] ... altitude=1.00 m ...", ...],
-#                                "from_bag": "..."}}
+#                                "by": "...backfill_script.py",
+#                                "source": "recording:/log",
+#                                "evidence": ["... altitude=1.00 m ...", ...],
+#                                "from_recording": "..."}}
 #
 # The stamp is not decoration: a value that was recovered afterwards is a weaker
 # claim than one captured at record time, and a reader must be able to tell them
@@ -68,27 +66,27 @@ fields:
     type: dict
     factor: false
     # NOT required, deliberately: making it so would retroactively fail every
-    # trial recorded before 2026-08-04, and a trial that fails the contract
-    # counts `unverified` in trial_index, so campaign_plan reports the cell as
-    # STILL TO FLY and the campaign asks for a flight that already happened.
-    # That is the exact failure the record_profile enum gap caused.
+    # trial recorded before the stamp existed, and a trial that fails the
+    # contract counts `unverified` in trial_index, so campaign_plan reports the
+    # cell as still missing and the campaign asks for a trial that already
+    # happened. The comment of record_profile below describes the same failure.
     #
     # NOT a factor, equally deliberately: the coverage grid groups by factors,
     # so every commit would open a fresh level and every cell of every campaign
     # would reopen after any commit. Code version is provenance, not an axis.
-    describe: "Which code produced the trial, probed on the host that flew it (see
-               common/scripts/code_version.py): commit, branch, and — the field that
-               matters most — `dirty`, the tracked-file modifications that make the
-               recorded commit an incomplete description of what ran. A bare hash over
-               a modified tree claims a reproducibility that does not exist. Absent
-               means the trial predates the stamp; `dirty: null` means the probe could
-               not answer, which is not the same claim as `dirty: false`. Since
-               2026-10-14 also `builds`: for each build workspace, the HEAD of every
-               source repository under src/ and the newest install/ time, with
-               `possibly_unbuilt` naming the repositories committed after that build.
-               Since 2026-10-15 a probe that could not answer (`commit: null`) also
-               carries `warning`, the sentence the runner prints: what is unknown, why,
-               and the remedy (a worktree whose .git names a host path, for example)."
+    describe: "Which code produced the trial, probed on the host that ran it (see
+               robofacts.code_version): commit, branch, and `dirty`, the field that
+               matters most: the tracked-file modifications that make the recorded
+               commit an incomplete description of what ran. A bare hash over a
+               modified tree claims a reproducibility that does not exist. Absent
+               means the trial predates the stamp. `dirty: null` means the probe could
+               not answer, which is not the same claim as `dirty: false`. Also
+               `builds`: for each build workspace, the HEAD of every source repository
+               under src/ and the newest install/ time, with `possibly_unbuilt` naming
+               the repositories committed after that build. A probe that could not
+               answer (`commit: null`) also carries `warning`, the sentence the runner
+               prints: what is unknown, why, and the remedy (a worktree whose .git
+               names a host path, for example)."
 
   experiment_variant:
     required: false
@@ -112,7 +110,7 @@ fields:
     required: true
     type: bool
     factor: false
-    describe: "Did the trial complete? MUST be explicit — null is what makes a bag
+    describe: "Did the trial complete? MUST be explicit: null is what makes a recording
                ambiguous forever. An aborted trial is legitimate data about a failure,
                but only if it is labelled as one."
 
@@ -129,8 +127,8 @@ fields:
     describe: "The gate result, including any operator override and its reason.
                Absent means the trial predates the gate."
 
-  # 2026-10-06, SAC 2027 framework paper: the coverage view per condition and
-  # domain (trial_index.py --condition-space). Written by the runner from
+  # The coverage view per condition and domain (trial_index.py
+  # --condition-space). Written by the runner from
   # runner.yaml `simulation:` and any factor `domain:` map. NOT required: older
   # trials lack it, and trial_index derives it for them from the same sources
   # (marked derived in the view) rather than calling them unverified.

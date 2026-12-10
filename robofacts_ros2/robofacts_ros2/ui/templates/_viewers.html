@@ -49,7 +49,7 @@
   </form>
 {%- endmacro -%}
 
-{%- macro stop_bar_note() -%}<b>Kill ROS</b> is for a wedged rig <i>between</i> trials, never to stop an aircraft.{%- endmacro -%}
+{%- macro stop_bar_note() -%}<b>Kill ROS</b> is for a wedged rig <i>between</i> trials, never to stop a moving robot.{%- endmacro -%}
 
 {%- macro layout_chips(experiment, layouts) -%}
 {% for l in layouts %}<a class="chip" href="{{ url_for('layout_file', experiment=experiment, name=l) }}" title="Foxglove layout of this experiment: {{ l }}">⬇ layout</a> {% else %}<span class="muted">—</span>{% endfor %}

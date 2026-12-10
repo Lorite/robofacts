@@ -9,7 +9,7 @@ recorded heights show that the drone flew. The height is the downward range sens
 the estimate. A non-zero exit marks the trial aborted, and it does not count.
 
 A log with an ``emergency_stop`` event fails: the action cut the motors instead of landing, and
-an operator stop aborts the trial (2026-11-25).
+an operator stop aborts the trial.
 """
 from __future__ import annotations
 

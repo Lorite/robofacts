@@ -41,7 +41,7 @@ MY_DOMAIN="${ROS_DOMAIN_ID:-0}"
 
 usage() {
     cat <<'EOF'
-Usage: scripts/kill_ros.sh [--all] [--dry-run] [--grace <seconds>] [--verbose]
+Usage: trials tool kill_ros.sh [--all] [--dry-run] [--grace <seconds>] [--verbose]
 
   --all            Kill the ROS processes of every ROS_DOMAIN_ID, not only yours.
   --dry-run        List what would be killed, kill nothing. Exit 0 always.

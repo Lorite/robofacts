@@ -18,7 +18,7 @@ These rules run for every project, from `robofacts/robofacts/lint.py`.
 | --- | --- | --- |
 | `L1` | level_values may only map declared levels. | `test_level_values_map_declared_levels_only` |
 | `L3` | an `internal` factor must be CONSUMED by some command template, else it is recorded in the metadata but never applied. | `test_internal_factors_are_actually_consumed` |
-| `L4` | every {placeholder} in a command must be a declared factor (or {bag} in a verify step or the action: the runner hands both the trial's bag directory, which is how a flight script knows where to write its flight-time commanded_waypoints.json). | `test_command_placeholders_are_declared_factors` |
+| `L4` | every {placeholder} in a command must be a declared factor (or {bag} in a verify step or the action: the runner hands both the trial's bag directory, which is how an action knows where to write a file of its own into the recording). | `test_command_placeholders_are_declared_factors` |
 | `L4b` | `the same for a campaign's own setup_steps (a reset step between repeated trials): {factor} or {arg_<launch argument>}, never {bag}, because setup runs before the trial has a bag.` | `test_campaign_setup_step_placeholders_are_declared_factors` |
 | `L6` | every experiment must declare verify_steps in runner.yaml, or say why it has none with `no_verify_steps: <reason>`. | `test_every_experiment_declares_a_verify_step` |
 | `L7` | a command may not reference a script that does not exist. | `test_commands_reference_scripts_that_exist` |
@@ -37,7 +37,7 @@ These rules are facts about ROS 2. They run after the general rules for a projec
 | Rule | What it checks | Test |
 | --- | --- | --- |
 | `L2` | a launch_arg factor must name an argument the launch file declares. | `test_launch_arg_factors_name_real_launch_arguments` |
-| `L5` | a campaign's pre-flight operator_steps must not start ROS processes: a trial's setup steps tear down the previous stack first (scripts/kill_ros.sh, which matches /opt/ros/ and any \*_ws/install/, or an experiment's own stop script), so anything the operator starts beforehand is killed by the trial it was started for. | `test_pre_flight_operator_steps_do_not_start_ros_processes` |
+| `L5` | a campaign's pre-flight operator_steps must not start ROS processes: a trial's setup steps tear down the previous stack first (the clean-slate tool kill_ros.sh, which matches /opt/ros/ and any \*_ws/install/, or an experiment's own stop script), so anything the operator starts beforehand is killed by the trial it was started for. | `test_pre_flight_operator_steps_do_not_start_ros_processes` |
 | `L11` | every record profile, and every explicit record_topics list, must record /rosout. | `test_every_record_profile_records_rosout`<br>`test_explicit_record_topics_record_rosout` |
 | `L16` | on a real robot (`simulation: false`), runner.yaml's `explore:` block may not open every parameter. | `test_explore_does_not_open_every_parameter_of_a_real_robot` |
 

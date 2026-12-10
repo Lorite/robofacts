@@ -24,4 +24,4 @@ FREE="$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits -i "$IN
 [ -z "${FREE:-}" ] && pf_fail "could not read free VRAM for GPU $INDEX"
 
 pf_ge "$FREE" "$MIN_FREE" && pf_pass "GPU $INDEX has ${FREE} MB free (>= ${MIN_FREE} MB)"
-pf_fail "GPU $INDEX has only ${FREE} MB free (need >= ${MIN_FREE} MB) - leftover node holding VRAM? run scripts/kill_ros.sh"
+pf_fail "GPU $INDEX has only ${FREE} MB free (need >= ${MIN_FREE} MB) - leftover process holding VRAM? stop it, or run the backend's clean-up tool (trials tool --help)"

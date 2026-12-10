@@ -25,9 +25,9 @@ These checks work in every project, whatever its backend. They live in `robofact
 | Check | Verifies | Arguments | Concurrency |
 | --- | --- | --- | --- |
 | `address_on_interface` | The named network interface carries the expected IP address. | `addr=192.0.2.20 iface=wlan1 [why=...]` | parallel-safe |
-| `bag_dir_writable`<br>(also `recording_dir_writable`) | The directory that the recording goes to exists and is writable. | `path=/workspaces/.../experiments/<exp>/bags [label=bags]` | parallel-safe |
+| `bag_dir_writable`<br>(also `recording_dir_writable`) | The directory that the recording goes to exists and is writable. | `path=<project>/experiments/<exp>/bags [label=bags]` | parallel-safe |
 | `disk_space` | The disk has enough free space for the recording. | `[path=.] [min_gb=20]` | parallel-safe |
-| `file_exists` | A required file exists and, optionally, has a minimum size. | `path=/ssd/engines/refine.plan [min_mb=1] [label=refine engine]` | parallel-safe |
+| `file_exists` | A required file exists and, optionally, has a minimum size. | `path=/data/models/detector.plan [min_mb=1] [label=detector engine]` | parallel-safe |
 | `gpu_memory` | The GPU has enough free memory for the processes that start next. | `min_free_mb=4096 [index=0]` | parallel-safe |
 | `host_reachable` | Another machine answers ping, optionally within a maximum round-trip time. | `host=192.0.2.3 [max_rtt_ms=0] [count=3]` | parallel-safe |
 | `mem_available` | The recording host has enough free memory at the time of the check. | `[min_gb=4]` | sequential |
@@ -60,7 +60,7 @@ These checks exist only in a project whose backend is `ros2`. They live in `robo
 The ROS 2 checks that run alone, and why:
 
 - `rigidbody_continuity`: `its entries share one capture file per topic (/tmp/pf_rbc_<uid>_<topic>.cap): the first entry captures and its siblings reuse the frames, so two entries at once would truncate each other's capture`.
-- `rigidbody_near`: one `ros2 topic echo --once` on the same NamedPoseArray topic that rigidbody_continuity captures: on the rig only the first echo on a topic reliably attaches within the window, so it must not race that capture.
+- `rigidbody_near`: one `ros2 topic echo --once` on the same NamedPoseArray topic that rigidbody_continuity captures: in practice only the first echo on a topic reliably attaches within the window, so it must not race that capture.
 - `ros_clean_slate`: counts matching processes with pgrep and deliberately does not exclude its siblings (lib/common.sh pf_count_processes), so a concurrent check whose command line holds the pattern (a file_exists path that names the same binary) would count as a leftover.
 
 ## Counts

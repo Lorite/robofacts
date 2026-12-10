@@ -136,7 +136,7 @@ async function poll() {
       : 'paused AFTER the T-0 gate: pose the rig, then confirm; nothing is recording yet.';
   } else if (d.state === 'running') {
     phase.textContent = d.executed
-      ? `trial ${d.done + 1} of ${d.wanted} in progress: kill stale rig → launch → settle → T-0 GATE → record → action → stop recorder. Takes a few minutes; this page updates itself.`
+      ? `trial ${d.done + 1} of ${d.wanted} in progress: setup steps → launch → settle → T-0 GATE → record → action → stop recorder. Takes a few minutes; this page updates itself.`
       : 'building the plan…';
   } else if (d.state === 'aborting') {
     phase.textContent = 'finishing the running trial, then stopping (E-STOP is the only thing that interrupts a trial).';

@@ -15,8 +15,8 @@ L3  an `internal` factor must be CONSUMED by some command template, else it is
     1.0 m and the bag was flown at 0.5 m.)
 L4  every {placeholder} in a command must be a declared factor (or {bag} in a
     verify step or the action: the runner hands both the trial's bag
-    directory, which is how a flight script knows where to write its
-    flight-time commanded_waypoints.json). (`{cf_name_placeholder}` was
+    directory, which is how an action knows where to write a file of its own
+    into the recording). (`{cf_name_placeholder}` was
     written by hand and would have raised at trial time, i.e. on the rig.)
 L4b (2026-11-04) the same for a campaign's own setup_steps (a reset step between
     repeated trials): {factor} or {arg_<launch argument>}, never {bag}, because

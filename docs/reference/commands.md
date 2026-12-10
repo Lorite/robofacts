@@ -118,17 +118,17 @@ options:
   --quiet-stack         the default: child process output (stack, aux, recorder) goes
                         only to the run log, and the terminal keeps the campaign
                         narrative (gate verdicts, trial status, dwell countdown, verify
-                        results). The cockpit's log pane follows the full run log.
+                        results). The run log keeps everything.
   --verbose-stack       also print the child process output (stack, aux, recorder) in
-                        the terminal, as the runner did by default before 2026-12-09.
+                        the terminal.
   --gate-override REASON
                         proceed past a FAILED T-0 gate. The reason and the failed checks
                         are stamped into trial_metadata.json forever (an escape hatch
                         that is visible, never silent). It never passes a failed [HARD]
                         item or a factor check that did not pass.
   --no-voice            print the spoken cues but send none (sets TRIALS_VOICE=off for
-                        this run and its child processes). Cues go to the laptop's voice
-                        daemon at TRIALS_VOICE_HOST:TRIALS_VOICE_PORT, default
+                        this run and its child processes). Cues go to the operator's
+                        voice daemon at TRIALS_VOICE_HOST:TRIALS_VOICE_PORT, default
                         127.0.0.1:47900. See
                         https://lorite.github.io/robofacts/guides/spoken-cues/.
   --keep-going          continue the campaign after a blocked trial (the default stops,

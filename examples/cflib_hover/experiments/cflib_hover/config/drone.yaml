@@ -8,7 +8,7 @@ min_squal: 50           # the Flow deck's median motion.squal over 2 s
 ground_guard_m: 0.05    # the estimated ground position after the estimator reset, from the origin
 
 # The two-stage takeoff: flow off on the floor, a quick first stage through the sensor's blind
-# zone, flow back on, then the climb (values of the lab's Flow-only flights, 2026-11-04)
+# zone, flow back on, then the climb (values from tested Flow-only flights)
 stage1_m: 0.20
 stage1_s: 1.0
 flow_on_m: 0.10

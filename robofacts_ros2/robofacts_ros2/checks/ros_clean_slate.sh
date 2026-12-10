@@ -5,7 +5,7 @@
 # motion_capture_tracking clients starving every new NatNet client; orphaned
 # component_containers publishing onto the topics we are about to record.
 #
-# This check REPORTS; it does not kill. Run scripts/kill_ros.sh before the
+# This check REPORTS; it does not kill. Run trials tool kill_ros.sh before the
 # launch, then this verifies the slate is actually clean.
 #
 #   ros_clean_slate.sh [max_each=1] [pattern=component_container]
@@ -27,5 +27,5 @@ for pat in "${PATS[@]}"; do
 done
 
 [ -n "$OFFENDERS" ] \
-    && pf_fail "duplicate processes from a previous run: $OFFENDERS - run scripts/kill_ros.sh and relaunch"
+    && pf_fail "duplicate processes from a previous run: $OFFENDERS - run trials tool kill_ros.sh and relaunch"
 pf_pass "no duplicate ROS processes (checked: ${PATTERNS//,/, })"

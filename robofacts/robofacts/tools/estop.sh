@@ -1,35 +1,36 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Stop every configured robot, from the laptop, in one word
+# Stop every configured robot, from this computer, with one command
 # =============================================================================
 # Replaces having to remember, correctly, under pressure:
 #
-#   ssh <rig-host> \
+#   ssh <robot-host> \
 #     'docker exec <container> zsh -lc "<the robot's stop command>"'
 #
 # Robots and their stop commands live in experiments/common/config/robots.yaml,
-# so adding one is a config edit, and the future web UI drives the same file -
-# its buttons and this script cannot drift apart.
+# so adding one is a config edit. The stop buttons of the web interface run this
+# script with the same file, so the two cannot drift apart.
 #
-#   ./scripts/estop.sh              # E-STOP every robot, in parallel
-#   ./scripts/estop.sh --soft       # land / halt gracefully instead
-#   ./scripts/estop.sh --robot robot1
-#   ./scripts/estop.sh --host-level laptop   # the stack runs on this level, for this call
-#   ./scripts/estop.sh --list       # show what is configured, do nothing
-#   ./scripts/estop.sh --dry-run    # print the exact commands, run nothing
+#   trials tool estop.sh              # E-STOP every robot, in parallel
+#   trials tool estop.sh --soft       # land / halt gracefully instead
+#   trials tool estop.sh --robot robot1
+#   trials tool estop.sh --host-level laptop   # the stack runs on this level, for this call
+#   trials tool estop.sh --list       # show what is configured, do nothing
+#   trials tool estop.sh --dry-run    # print the exact commands, run nothing
 #
-# WHERE THE STOP GOES (2026-11-16): --host-level, else the running HARDWARE
-# trial of this machine (its run marker names its execution_host), else the
-# robot's host_level in robots.yaml, resolved through hosts.yaml next to it.
+# WHERE THE STOP GOES: --host-level, else the running HARDWARE trial of this
+# machine (its run marker names its execution_host), else the robot's
+# host_level in robots.yaml, resolved through hosts.yaml next to it.
 # --list prints the host and the reason for each robot.
 #
-# THE DEFAULT IS THE EMERGENCY. Typing one word must stop everything, because
+# THE DEFAULT IS THE EMERGENCY. One short command must stop everything, because
 # that is the moment you have. Inspection is what needs a flag, not the stop.
 #
-# THIS IS NOT THE PRIMARY KILL. It travels laptop -> ssh -> container -> the robot's link,
-# and every hop can fail: on 2026-07-22 the e-stop terminal had no discovery of the robot's network
-# while everything else looked healthy. The physical kill switch stays primary,
-# and the estop_reachable check must pass before every flight.
+# THIS IS NOT THE PRIMARY KILL. It travels this computer -> ssh -> container ->
+# the robot's link, and every hop can fail: a terminal without discovery of the
+# robot's network sends a stop that nobody receives, while everything else
+# looks healthy. The physical kill switch stays primary, and the
+# estop_reachable check must pass before every hardware trial.
 # =============================================================================
 
 set -uo pipefail
@@ -63,7 +64,7 @@ DRY_RUN=0
 LIST=0
 TIMEOUT=15
 
-usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
