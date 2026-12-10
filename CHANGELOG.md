@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-10)
 
 - A factor that is recorded but does not narrow coverage (2026-12-10): `coverage: any` in `factors.yaml`. Every trial still records the factor's level, but a campaign whose file names the factor in neither `sweep` nor `fixed` counts the trials of every level, also when `--set` pins the factor to record which level a new trial realizes. For example, which of two identical robots ran the trial, when either may run the campaign. `coverage: match`, the default, keeps the old matching. `Campaign.file_named` holds the factors the campaign file itself names, before any `--set`.
 - The word that starts a hardware trial is `go` (2026-12-10). The pose pause of a hardware trial asks for `go` and Enter, the spoken GO says "Type go when you are ready.", and the refusal of a hardware run without a terminal says that nobody could type `go`. `fly`, the word of the earlier versions, still starts the trial (`HARDWARE_GO_WORDS` in `trial_runner.py`), so an operator's habit and an older procedure stay valid. The word fits every robot, not only one that flies.
