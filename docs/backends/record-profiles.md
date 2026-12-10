@@ -37,6 +37,8 @@ record_profiles:
 
 The general package has no default names, because it knows no robot.
 
+One name is special: `robot_name`. The runner sets it for each trial, from the trial's launch argument `robot_name`, else from `robot_name:` in [[runner-yaml|runner.yaml]], else from the names above. So a factor that renames the robot also renames its topics. `cf_name` is the older spelling of `robot_name` (before 0.1.3) and stays an alias: a file that sets one of them sets both, and `{cf_name}` and `{robot_name}` fill the same value. A file that sets both to different values is refused.
+
 ## Where the profiles come from
 
 The profiles in force merge these files, in this order. A later file replaces a block or a profile of the same name:

@@ -18,8 +18,8 @@
 #
 # blocks:
 #   robot_state:
-#     - /{cf_name}/pose
-#     - /{cf_name}/battery
+#     - /{robot_name}/pose
+#     - /{robot_name}/battery
 #     - /tf
 #     - /tf_static
 #     - /rosout

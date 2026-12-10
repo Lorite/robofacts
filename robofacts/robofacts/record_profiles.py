@@ -16,11 +16,11 @@ replaces a block or a profile of the same name:
 The format::
 
     blocks:                      # reusable topic groups
-      drone_telemetry:
-        topics: ["/{cf_name}/pose", "/{cf_name}/battery", /tf, /log]
+      robot_telemetry:
+        topics: ["/{robot_name}/pose", "/{robot_name}/battery", /tf, /log]
     profiles:
-      flight:
-        blocks: [drone_telemetry]
+      drive:
+        blocks: [robot_telemetry]
         topics: [/joy]           # optional topics of this profile alone
         size: "~5 MB/min"        # optional, printed next to the command
 
@@ -30,10 +30,15 @@ package's neutral ``DEFAULT_NAMES`` under the project's ``record_profiles:`` map
 A recorder skips a source that does not exist, so a profile may list
 optional topics.
 
+``robot_name`` is the one name that the runner also sets per trial: from the trial's launch
+argument ``robot_name``, else ``robot_name:`` in ``runner.yaml``, else the names in force.
+``cf_name`` is its older spelling (before 0.1.3) and stays an alias everywhere: a file that sets
+one of the two sets both, and ``{cf_name}`` and ``{robot_name}`` fill the same value.
+
 Use::
 
     from robofacts.record_profiles import build_topics
-    topics = build_topics("flight", cf_name="cf2")
+    topics = build_topics("drive", robot_name="rover2")
 
 or standalone::
 
@@ -68,24 +73,57 @@ class ProfileError(ValueError):
     """A record-profile file is malformed, or a profile names something that does not exist."""
 
 
+#: The name that the runner sets per trial, and its older spelling (an alias, see the module
+#: docstring).
+ROBOT_NAME = "robot_name"
+ROBOT_NAME_ALIASES = ("cf_name",)
+
+
+def one_robot_name(values: Dict[str, Any], where: str) -> Optional[str]:
+    """The robot name that a mapping sets under ``robot_name`` or an alias, or None.
+    Two different values in one mapping are an error, because nobody can tell which one wins."""
+    given = {key: str(values[key]) for key in (ROBOT_NAME, *ROBOT_NAME_ALIASES)
+             if values.get(key) not in (None, "")}
+    if len(set(given.values())) > 1:
+        raise ValueError(f"{where}: {' and '.join(sorted(given))} name different robots "
+                         f"({given}). cf_name is the older spelling of robot_name: set one of them")
+    return next(iter(given.values()), None)
+
+
+def _with_aliases(layer: Dict[str, str], where: str) -> Dict[str, str]:
+    """A layer of names where ``robot_name`` and its aliases are all set when one is."""
+    name = one_robot_name(layer, where)
+    if name is None:
+        return layer
+    return {**layer, **{key: name for key in (ROBOT_NAME, *ROBOT_NAME_ALIASES)}}
+
+
 def names(experiments_root: Optional[Path] = None) -> Dict[str, str]:
     """The names in force: the enabled adapters' defaults under the project's ``record_profiles``.
     The project is the one of ``experiments_root``, default the working directory's."""
     from . import adapters
 
     merged = dict(DEFAULT_NAMES)
-    merged.update({str(k): str(v) for k, v in adapters.merged_dict("NAMES", experiments_root).items()})
+    merged.update(_with_aliases({str(k): str(v) for k, v in
+                                 adapters.merged_dict("NAMES", experiments_root).items()},
+                                "the enabled adapters' names"))
     project = roots.setting("record_profiles", start=experiments_root) or {}
     if not isinstance(project, dict):
         raise ValueError(f"trials.yaml: record_profiles must be a mapping, got {project!r}")
-    merged.update({str(k): str(v) for k, v in project.items()})
+    merged.update(_with_aliases({str(k): str(v) for k, v in project.items()},
+                                "trials.yaml record_profiles"))
     return merged
 
 
+def default_robot_name(experiments_root: Optional[Path] = None) -> Optional[str]:
+    """The robot the profiles name their topics after, unless the trial or runner.yaml says
+    otherwise. None when neither the project nor an enabled adapter names one."""
+    return names(experiments_root).get(ROBOT_NAME)
+
+
 def default_cf_name(experiments_root: Optional[Path] = None) -> Optional[str]:
-    """The drone the profiles name their topics after, unless runner.yaml says ``cf_name:``.
-    None when neither the project nor an enabled adapter names one."""
-    return names(experiments_root).get("cf_name")
+    """The older name of :func:`default_robot_name`, kept for existing callers."""
+    return default_robot_name(experiments_root)
 
 
 def default_record_profile(experiments_root: Optional[Path] = None) -> Optional[str]:
@@ -222,18 +260,21 @@ def _dedupe(topics: Iterable[str]) -> List[str]:
     return [t for t in topics if not (t in seen or seen.add(t))]
 
 
-def build_topics(profile: str, cf_name: str = None, *,
-                 experiments_root: Optional[Path] = None, **name_overrides) -> List[str]:
+def build_topics(profile: str, robot_name: str = None, *,
+                 experiments_root: Optional[Path] = None, cf_name: str = None,
+                 **name_overrides) -> List[str]:
     """The topic list of a named profile, placeholders filled, order kept, repeats dropped.
 
-    ``cf_name`` and any other name given as a keyword (``camera=``) override the names in
-    force for this call. None means "not overridden"."""
+    ``robot_name`` (or its older spelling ``cf_name``) and any other name given as a keyword
+    (``camera=``) override the names in force for this call. None means "not overridden"."""
     data = load(experiments_root)
     if profile not in data["profiles"]:
         raise ValueError(f"unknown record profile {profile!r}; "
                          f"expected one of {sorted(data['profiles'])}")
     values = names(experiments_root)
-    overrides = {"cf_name": cf_name, **name_overrides}
+    name = one_robot_name({ROBOT_NAME: robot_name, "cf_name": cf_name}, "build_topics")
+    overrides = {**name_overrides,
+                 **({key: name for key in (ROBOT_NAME, *ROBOT_NAME_ALIASES)} if name else {})}
     values.update({k: str(v) for k, v in overrides.items() if v is not None})
     spec = data["profiles"][profile]
     topics: List[str] = []

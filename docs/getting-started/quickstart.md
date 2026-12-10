@@ -36,7 +36,7 @@ Both scripts run the same steps, in this order:
 | 4 | `trials run <campaign> --execute --no-pause` | the trials: gate, stack, recording, action, verify step, metadata |
 | 5 | `trials plan <campaign>`, then `trials index --experiment <exp> --summary` | the same question again, and the coverage index |
 
-`--no-pause` lets the trials run one after the other. Without it, every trial waits after its gate so that you can pose the setup: for Enter in a simulation, and for the word `fly` on hardware (see [[runner|The runner]]).
+`--no-pause` lets the trials run one after the other. Without it, every trial waits after its gate so that you can pose the setup: for Enter in a simulation, and for the word `go` on hardware (see [[runner|The runner]]).
 
 ## The output, before and after
 

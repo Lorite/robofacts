@@ -20,8 +20,9 @@ def _battery(detail: str) -> str:
     return "Battery check failed. Swap the battery."
 
 
-#: The default name of the drone the record profiles and the checks build topics from.
-NAMES = {"cf_name": "cf1"}
+#: The default name of the drone the record profiles and the checks build topics from
+#: (``robot_name``, which also fills the older placeholder ``{cf_name}``).
+NAMES = {"robot_name": "cf1"}
 
 #: Read-only probes (see run_preflight.PARALLEL_SAFE_CHECKS).
 PARALLEL_SAFE_CHECKS = frozenset({"battery", "drone_armable", "ekf_convergence"})

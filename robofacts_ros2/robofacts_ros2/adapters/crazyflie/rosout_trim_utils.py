@@ -27,7 +27,8 @@ flight events (takeoff, start_trajectory, land) published on the /rosout topic
 
     >>> bounds = get_rosout_trim_bounds(Path('my_bag'), mode='trim_only_trajectory')
     >>> if bounds:
-    ...     trimmed = apply_trim(mocap_samples, apriltag_samples, 'trim_only_trajectory', Path('my_bag'))
+    ...     t_start, t_end = bounds
+    ...     samples = [s for s in samples if t_start <= s.t <= t_end]
 """
 
 from __future__ import annotations
@@ -46,7 +47,6 @@ from robofacts_ros2.bag_io_utils import detect_storage_id, stamp_to_float  # noq
 __all__ = [
     "get_rosout_trim_bounds",
     "get_command_activity_bounds",
-    "apply_trim",
 ]
 
 
@@ -184,79 +184,3 @@ def get_rosout_trim_bounds(
         print("[rosout_trim] Neither 'start_trajectory' nor 'takeoff' found in /rosout")
         return None
     return (t_start, t_land)
-
-
-def apply_trim(
-    mocap: List,
-    apriltag: List,
-    trim_mode: str,
-    bag_dir: Path,
-) -> Tuple[List, List, Dict]:
-    """Filter sample lists to the time window defined by *trim_mode*.
-
-    Bounds are derived from ``crazyflie_server`` flight events on the
-    ``/rosout`` topic via :func:`get_rosout_trim_bounds`.  Falls back to
-    ``no_trim`` with a warning if the required log events are absent.
-
-    This function is generic with respect to sample type — it assumes samples
-    have a ``.t`` attribute (timestamp in seconds).
-
-    Args:
-        mocap: List of ground-truth samples (with `.t` attribute).
-        apriltag: List of estimate samples (with `.t` attribute).
-        trim_mode: One of ``"no_trim"``, ``"trim_take_off_to_land"``, or
-            ``"trim_only_trajectory"``.
-        bag_dir: Path to the bag directory.
-
-    Returns:
-        Tuple of ``(trimmed_mocap, trimmed_apriltag, trim_info)`` where *trim_info*
-        is a dict with keys: ``"trim_mode"``, ``"bounds_source"``, ``"t_start_sec"``,
-        ``"t_end_sec"``, ``"window_duration_sec"``, ``"mocap_before"``,
-        ``"mocap_after"``, ``"apriltag_before"``, ``"apriltag_after"``.
-    """
-    if trim_mode == "trim_command_activity":
-        # This mode needs the commands_received_position samples, which
-        # apply_trim does not receive — callers derive the bounds via
-        # get_command_activity_bounds() and filter themselves (as both
-        # analyze_commanded_vs_followed_bag.py copies do).
-        print("[trim] trim_command_activity must be handled by the caller via "
-              "get_command_activity_bounds() — falling back to no_trim")
-        trim_mode = "no_trim"
-    elif trim_mode not in _VALID_TRIM_MODES:
-        print(f"[trim] Unknown trim_mode '{trim_mode}' — falling back to no_trim")
-        trim_mode = "no_trim"
-
-    if trim_mode == "no_trim":
-        return mocap, apriltag, {"trim_mode": "no_trim"}
-
-    bounds = get_rosout_trim_bounds(bag_dir, trim_mode)
-    if bounds is None:
-        print("[trim] rosout trim bounds unavailable — falling back to no_trim")
-        return mocap, apriltag, {"trim_mode": "no_trim", "fallback": True}
-
-    t_start, t_end = bounds
-
-    def _filter(samples: List) -> List:
-        return [s for s in samples if t_start <= s.t <= t_end]
-
-    trimmed_mocap = _filter(mocap)
-    trimmed_apriltag = _filter(apriltag)
-
-    trim_info = {
-        "trim_mode": trim_mode,
-        "bounds_source": "rosout",
-        "t_start_sec": t_start,
-        "t_end_sec": t_end,
-        "window_duration_sec": t_end - t_start,
-        "mocap_before": len(mocap),
-        "mocap_after": len(trimmed_mocap),
-        "apriltag_before": len(apriltag),
-        "apriltag_after": len(trimmed_apriltag),
-    }
-    print(
-        f"[trim] mode={trim_mode} source=rosout "
-        f"window=[{t_start:.3f}, {t_end:.3f}] ({t_end - t_start:.1f}s) "
-        f"mocap: {len(mocap)}→{len(trimmed_mocap)}"
-        f"  apriltag: {len(apriltag)}→{len(trimmed_apriltag)}"
-    )
-    return trimmed_mocap, trimmed_apriltag, trim_info

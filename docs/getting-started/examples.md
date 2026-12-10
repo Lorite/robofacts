@@ -62,7 +62,7 @@ python -m pytest -q test
 !!! warning "A real drone takes off"
     With a drone, `pip install cflib`, plug in a Crazyradio, set the drone's address in `config/drone.yaml` (or `export CF_URI=...`), and follow the operator procedure in `experiments/cflib_hover/README.md`. Keep the landing command typed in a second terminal (`trials tool estop.sh --soft`), and stay within reach of the drone. The example has flown one 10 s hover on hardware (gate GO, verify PASS). Its soft stop and its emergency stop are not yet tested on a drone. See [[stopping-robots|Stop robots]].
 
-The experiment is `simulation: false`, so each trial waits after its gate until you type `fly` (see [[runner|The runner]]).
+The experiment is `simulation: false`, so each trial waits after its gate until you type `go` (see [[runner|The runner]]).
 
 ## Which example to copy
 

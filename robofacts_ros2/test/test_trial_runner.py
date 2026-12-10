@@ -21,6 +21,7 @@ from robofacts import campaign_plan as cp
 from robofacts import campaign_spec as cs
 from robofacts import trial_index as ti
 from robofacts import trial_runner as tr
+from robofacts import record_profiles as rp_real
 CORE = """
 version: 1
 factors:
@@ -272,6 +273,8 @@ def test_record_profile_factor_selects_the_topic_set(pieces, monkeypatch):
     monkeypatch.setitem(sys.modules, "robofacts.record_profiles",
                         type("m", (), {"build_topics": staticmethod(fake_topics),
                                        "default_cf_name": staticmethod(lambda: "cf1"),
+                                       "default_robot_name": staticmethod(lambda _root=None: "cf1"),
+                                       "one_robot_name": staticmethod(rp_real.one_robot_name),
                                        "default_record_profile": staticmethod(lambda: None)}))
     cmd = tr.record_command(trial, factors, config, Path("/bags/x"))
     assert captured["profile"] == "position_only"

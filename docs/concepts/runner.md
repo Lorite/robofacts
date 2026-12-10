@@ -33,12 +33,12 @@ The runner owns the order, and `runner.yaml` only declares the content of the st
 After the gate, every executed trial waits so that you can pose the setup (stand the robot up, place an object) before the recorder starts:
 
 - in a simulation trial, the runner waits for **Enter**,
-- in a hardware trial, it waits for the word **`fly`** and Enter. The word `no` aborts the trial, and after three other answers it aborts too.
+- in a hardware trial, it waits for the word **`go`** and Enter. The word `fly` of the versions before 0.1.3 also works. The word `no` aborts the trial, and after three other answers it aborts too.
 
 The trial's domain decides which of the two: `simulation` in `runner.yaml`, unless a factor level names a domain (see [[factors]]). `--no-pause` skips the pause. The web interface answers the pause in the browser and needs no terminal.
 
 !!! warning "Hardware needs a terminal or --no-pause"
-    `trials run` refuses a hardware run whose standard input is not a terminal, unless you pass `--no-pause`, because nobody could type `fly`. With `--no-pause` and no terminal, the runner prints the operator steps and says that nobody waited for them. A hardware trial also needs a [[gate|T-0 gate]]. See [[hardware-runs|Run on hardware]].
+    `trials run` refuses a hardware run whose standard input is not a terminal, unless you pass `--no-pause`, because nobody could type `go`. With `--no-pause` and no terminal, the runner prints the operator steps and says that nobody waited for them. A hardware trial also needs a [[gate|T-0 gate]]. See [[hardware-runs|Run on hardware]].
 
 ## Operator steps and live steps
 
@@ -63,7 +63,7 @@ The verify steps of `runner.yaml` apply to every trial, and the runner adds a ca
 
 ## Blocked and aborted trials
 
-- A **blocked** attempt never started its action: a NO-GO, unconfirmed operator steps, or no `fly` at the pose pause. It leaves no recording. The run stops after a blocked trial, because a setup that fails the gate usually fails it again, unless you pass `--keep-going`.
+- A **blocked** attempt never started its action: a NO-GO, unconfirmed operator steps, or no `go` at the pose pause. It leaves no recording. The run stops after a blocked trial, because a setup that fails the gate usually fails it again, unless you pass `--keep-going`.
 - An **aborted** trial ran but did not happen as planned: the action failed, a stop ended it, or a verify step failed. The runner records it with `aborted: true` and its reason, and it never counts.
 
 Every executed attempt adds one line to the ledger `runs/attempts.jsonl`, with its outcome, its levels, its gate verdict and a step trace (what each step ran, how long it took, how it ended). An attempt that did not run also gets a short failure report, `runs/<trial>.failure.md`. `trials records` lists the attempts that left no trial (see [[coverage|Coverage and records]]).

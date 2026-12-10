@@ -113,8 +113,8 @@ options:
                         pause exists so the operator can pose the rig (stand the robot
                         up, set its tools) without racing the dwell). A hardware run
                         whose stdin is not a terminal is refused without it, because
-                        nobody could type fly. Without a terminal, the operator steps
-                        are printed but not waited on.
+                        nobody could type go. Without a terminal, the operator steps are
+                        printed but not waited on.
   --quiet-stack         the default: child process output (stack, aux, recorder) goes
                         only to the run log, and the terminal keeps the campaign
                         narrative (gate verdicts, trial status, dwell countdown, verify
@@ -696,7 +696,7 @@ options:
 The ROS 2 backend replaces the general command.
 
 ```text
-usage: trials profiles [-h] [--list] [--cf-name CF_NAME] [--output OUTPUT]
+usage: trials profiles [-h] [--list] [--robot-name ROBOT_NAME] [--output OUTPUT]
                        [--storage STORAGE] [--max-duration-sec MAX_DURATION_SEC]
                        [--compression] [--topics-only] [--run]
                        [profile]
@@ -710,7 +710,10 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --list                list the profiles in force, their size notes and their files
-  --cf-name CF_NAME     default: trials.yaml record_profiles.cf_name, else the adapter's
+  --robot-name ROBOT_NAME, --cf-name ROBOT_NAME
+                        the name that fills {robot_name} and its older spelling
+                        {cf_name} (default: trials.yaml record_profiles.robot_name or
+                        record_profiles.cf_name, else the adapter's)
   --output OUTPUT       bag output directory (-o)
   --storage STORAGE
   --max-duration-sec MAX_DURATION_SEC

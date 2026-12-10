@@ -150,9 +150,10 @@ class RunnerConfig:
     #: Optional live-view side launch (a viewer bridge), off by default —
     #: started only when the trial's steps enable it.
     livestream: str = ""
-    #: The drone the record profiles name their topics after. None means the
-    #: project's (trials.yaml record_profiles.cf_name), else the package default.
-    cf_name: Optional[str] = None
+    #: The robot the record profiles name their topics after (runner.yaml ``robot_name``, or
+    #: its older spelling ``cf_name``). None means the project's (trials.yaml
+    #: record_profiles.robot_name), else an enabled adapter's default.
+    robot_name: Optional[str] = None
     hosts: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     #: The working directory of every command this file declares. Resolved by
     #: roots.project_root() (flag, environment, trials.yaml, else the parent of
@@ -214,6 +215,11 @@ class RunnerConfig:
         if self.backend_name:
             return backends.load(self.backend_name)
         return backends.active(self.experiments_root)
+
+    @property
+    def cf_name(self) -> Optional[str]:
+        """The older name of ``robot_name`` (before 0.1.3), kept for existing readers."""
+        return self.robot_name
 
     def stack_spec(self) -> Dict[str, Any]:
         """What the launcher's ``command`` receives: the parsed stack declaration."""
@@ -356,7 +362,7 @@ class RunnerConfig:
             livestream=str(((raw.get("livestream") or {}).get("command", "")
                             if isinstance(raw.get("livestream"), dict)
                             else raw.get("livestream") or "")).strip(),
-            cf_name=(str(raw["cf_name"]) if raw.get("cf_name") else None),
+            robot_name=_runner_robot_name(raw, path),
             hosts=hosts,
             project_root=(Path(raw["project_root"]).expanduser() if raw.get("project_root")
                           else roots.project_root(experiments=experiments_root)),
@@ -377,6 +383,16 @@ def _positive_or_none(value: Any, name: str, path: Path) -> Optional[float]:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
         raise RunnerError(f"{path}: {name} must be a positive number of seconds, got {value!r}")
     return float(value)
+
+
+def _runner_robot_name(raw: Dict[str, Any], path: Path) -> Optional[str]:
+    """runner.yaml's ``robot_name``, or its older spelling ``cf_name`` (before 0.1.3)."""
+    from .record_profiles import one_robot_name
+
+    try:
+        return one_robot_name(raw, str(path))
+    except ValueError as exc:
+        raise RunnerError(str(exc)) from None
 
 
 def _strict_bool(value: Any, name: str, path: Path) -> bool:
@@ -687,14 +703,15 @@ def record_command(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
             f"experiment {trial.experiment!r} declares no topics to record: add a factor with "
             f"maps_to kind record_profile, record_topics in runner.yaml, or "
             f"default_record_profile in trials.yaml")
-    # The TRIAL's drone name wins over runner.yaml's default: a factor that
-    # renames the drone also renames every one of its topics, and recording the
+    # The TRIAL's robot name wins over runner.yaml's default: a factor that
+    # renames the robot also renames every one of its topics, and recording the
     # configured name instead would produce a bag full of topics that do not
     # exist — an empty bag that still looks like a finished trial.
-    from .record_profiles import default_cf_name
+    from .record_profiles import default_robot_name, one_robot_name
 
-    cf_name = trial.launch_args(factors).get("cf_name") or config.cf_name or default_cf_name(config.experiments_root)
-    sources = build_topics(profile, cf_name=(str(cf_name) if cf_name else None),
+    robot_name = (one_robot_name(trial.launch_args(factors), "the trial's launch arguments")
+                  or config.robot_name or default_robot_name(config.experiments_root))
+    sources = build_topics(profile, robot_name=(str(robot_name) if robot_name else None),
                            experiments_root=config.experiments_root)
     return recorder.command(bag_dir, sources, options)
 
@@ -831,10 +848,16 @@ DEFAULT_VOICE_ANNOUNCE: Dict[str, Optional[str]] = {
     "record_end": "Recording stopped.",
     "gate_blocked": "The gate says no go. Nothing was recorded.",
     # Spoken on a GO (2026-11-04, Alejandro: the operator stands at the drone and only heard
-    # the NO-GO). On hardware the runner then waits for "fly"; without that pause (--no-pause,
-    # or a simulation's plain Enter) the default is shortened to its first sentence.
-    "gate_passed": "The gate passed. Type fly when you are ready.",
+    # the NO-GO). On hardware the runner then waits for "go" (HARDWARE_GO_WORDS); without that
+    # pause (--no-pause, or a simulation's plain Enter) the default is shortened to its first
+    # sentence.
+    "gate_passed": "The gate passed. Type go when you are ready.",
 }
+
+#: The words that start a hardware trial at the pose pause. ``go`` is the word the prompt
+#: names. ``fly`` is the word of the versions before 0.1.3 and still works, so an operator's
+#: habit and an older procedure stay valid.
+HARDWARE_GO_WORDS = ("go", "fly")
 
 
 def trial_is_hardware(trial: Any, factors: Optional[Dict[str, "cs.Factor"]], config: Any) -> bool:
@@ -845,7 +868,7 @@ def trial_is_hardware(trial: Any, factors: Optional[Dict[str, "cs.Factor"]], con
     follow it (Alejandro, 2026-11-26). They followed runner.yaml's flag alone, so a factor
     level with `domain: hardware` in a `simulation: true` experiment was refused without a
     terminal (hardware_trial_problems uses the domain) and then started on a plain Enter
-    instead of the word fly, and its run marker said simulation, which the stop tools ignore.
+    instead of the word go, and its run marker said simulation, which the stop tools ignore.
     """
     domain, _basis = cs.trial_domain(getattr(trial, "values", None) or {}, factors or {},
                                      bool(getattr(config, "simulation", False)))
@@ -1773,8 +1796,9 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                 # A bare Enter is not enough on hardware (2026-10-29): the cockpit pane is
                 # shared between the operator's terminal and an agent driving it over tmux, so
                 # an Enter can come from either, and a flight must not start on an accidental
-                # one. On hardware the word ``fly`` starts the trial, ``no`` aborts it, anything
-                # else asks again (three tries, then it aborts). Simulation keeps the plain Enter.
+                # one. On hardware the word ``go`` (or the older ``fly``, HARDWARE_GO_WORDS)
+                # starts the trial, ``no`` aborts it, anything else asks again (three tries,
+                # then it aborts). Simulation keeps the plain Enter.
                 # The trial's domain decides, not runner.yaml alone (trial_is_hardware).
                 if not hardware:
                     print(_c("33;1", f"[runner] T-0 gate done — POSE THE RIG NOW "
@@ -1785,7 +1809,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                         pass
                 else:
                     print(_c("33;1", f"[runner] T-0 gate done — POSE THE RIG NOW "
-                                     f"({nd}). Type fly and Enter to record and act, "
+                                     f"({nd}). Type go and Enter to record and act, "
                                      f"no to abort."))
                     answer = ""
                     for _attempt in range(3):
@@ -1793,12 +1817,12 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                             answer = input().strip().lower()
                         except EOFError:
                             answer = "no"
-                        if answer in ("fly", "no"):
+                        if answer in HARDWARE_GO_WORDS or answer == "no":
                             break
-                        print(_c("33;1", "[runner] type fly to start, or no to abort"))
-                    if answer != "fly":
+                        print(_c("33;1", "[runner] type go to start, or no to abort"))
+                    if answer not in HARDWARE_GO_WORDS:
                         return TrialResult(trial, None, "blocked",
-                                           "not confirmed at the pose pause (no 'fly' typed) — "
+                                           "not confirmed at the pose pause (no 'go' typed) — "
                                            "nothing was recorded or flown", commands)
             else:
                 # No terminal and no other surface (2026-11-26): the pause is skipped, and the
@@ -2776,7 +2800,7 @@ NO_GATE_ON_HARDWARE = ("a hardware trial runs only after a T-0 gate, and this ru
                        "config/preflight_checklist.json, or run the trial in simulation")
 #: Why a hardware trial whose pose pause nobody can answer is refused (2026-11-26).
 NO_TERMINAL_ON_HARDWARE = ("a hardware trial waits at the pose pause until the operator types "
-                           "fly, and stdin is not a terminal, so nobody could type it: run it "
+                           "go, and stdin is not a terminal, so nobody could type it: run it "
                            "in a terminal, or pass --no-pause to run without the pose pause "
                            "(the operator steps are then printed but not waited on)")
 
@@ -2789,7 +2813,7 @@ def hardware_trial_problems(domain: str, *, gated: bool, pause_before_action: bo
     Two of Alejandro's decisions in the review before 0.1.1 (2026-11-26). A hardware trial
     with no T-0 gate (no checklist, or the web interface's "skip the gate") ran with a
     warning only, while the paper says that the gate runs before every trial. And a hardware
-    run whose stdin is not a terminal skipped the pose pause ("type fly") and the operator
+    run whose stdin is not a terminal skipped the pose pause ("type go") and the operator
     steps without a word, so the robot flew while nobody had confirmed anything. A
     simulation keeps both: its ungated run prints the UNGATED warning, and a headless
     simulation needs no operator. ``has_pose_surface`` is true when the caller confirms
@@ -3232,7 +3256,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "the rig (stand the robot up, set its tools) without "
                          "racing the dwell). A hardware run whose stdin is not a "
                          "terminal is refused without it, because nobody could type "
-                         "fly. Without a terminal, the operator steps are printed but "
+                         "go. Without a terminal, the operator steps are printed but "
                          "not waited on.")
     # Quiet is the default since 2026-12-09 (the operator found the stack output in the runner's
     # terminal too much during a rig day). --quiet-stack stays accepted, so older command lines

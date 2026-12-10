@@ -71,16 +71,20 @@ def _run(experiments, monkeypatch, capsys, answers: str):
 def test_a_hardware_level_in_a_simulation_experiment_is_not_started_by_enter(tmp_path, monkeypatch, capsys):
     experiments = _project(tmp_path, monkeypatch, hardware_level=True)
     rc, out = _run(experiments, monkeypatch, capsys, "\n\n\n")
-    assert "Type fly and Enter to record and act" in out, out[-3000:]
+    assert "Type go and Enter to record and act" in out, out[-3000:]
     assert "Recording starts on Enter" not in out
-    assert "no 'fly' typed" in out and "0 OK" in out, out[-3000:]
+    assert "no 'go' typed" in out and "0 OK" in out, out[-3000:]
 
 
 @pytest.mark.real_sleep
-def test_a_hardware_level_in_a_simulation_experiment_starts_on_fly(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("word", ["go", "fly", "GO"])
+def test_a_hardware_level_in_a_simulation_experiment_starts_on_go_or_fly(tmp_path, monkeypatch, capsys,
+                                                                        word):
+    """`go` is the word the prompt names (0.1.3). `fly`, the word of the earlier versions, still
+    starts the trial, so an operator's habit and an older procedure stay valid."""
     experiments = _project(tmp_path, monkeypatch, hardware_level=True)
-    rc, out = _run(experiments, monkeypatch, capsys, "fly\n")
-    assert "Type fly and Enter to record and act" in out, out[-3000:]
+    rc, out = _run(experiments, monkeypatch, capsys, f"{word}\n")
+    assert "Type go and Enter to record and act" in out, out[-3000:]
     assert "1 OK" in out, out[-3000:]
 
 
@@ -88,5 +92,5 @@ def test_a_hardware_level_in_a_simulation_experiment_starts_on_fly(tmp_path, mon
 def test_a_simulation_still_starts_on_enter(tmp_path, monkeypatch, capsys):
     experiments = _project(tmp_path, monkeypatch, hardware_level=False)
     rc, out = _run(experiments, monkeypatch, capsys, "\n")
-    assert "Recording starts on Enter" in out and "Type fly" not in out, out[-3000:]
+    assert "Recording starts on Enter" in out and "Type go" not in out, out[-3000:]
     assert "1 OK" in out, out[-3000:]

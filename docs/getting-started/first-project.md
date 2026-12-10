@@ -34,7 +34,7 @@ Campaign: baseline  (my_experiment)
     x2  execution_host=laptop rate=slow record_profile=custom   [none yet, want 2]
 ```
 
-`--no-pause` skips the pause after the gate of each trial. Without it, every trial waits so that you can pose the setup: for Enter in a simulation, and for the word `fly` on hardware.
+`--no-pause` skips the pause after the gate of each trial. Without it, every trial waits so that you can pose the setup: for Enter in a simulation, and for the word `go` on hardware.
 
 !!! warning "Hardware trials"
     A hardware run needs a terminal for the pose pause, so `trials run` refuses it without one unless you pass `--no-pause`. A hardware trial also runs only after a [[gate|T-0 gate]], so its experiment needs a gate checklist. See [[runner|The runner]] and [[hardware-runs|Run on hardware]].

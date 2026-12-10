@@ -20,8 +20,8 @@ Nothing of a disabled adapter is in force: its checks are unknown, and its names
 
 | Adapter | Robot | Gate checks | Default names | Other |
 | --- | --- | --- | --- | --- |
-| `crazyflie` | Crazyflie through crazyswarm2 | `battery`, `crazyflie_radio_battery`, `drone_armable`, `ekf_convergence` | `cf_name: cf1` | the verify steps `verify_flight_happened` and `verify_ext_pose_age`, and the analysis windows of `rosout_trim_utils` |
-| `spot` | Spot through spot_ros2 | `graph_nav_localized` | `spot_name: spot` | the lease table in the web interface, for an action that echoes `<robot>/status/leases` |
+| `crazyflie` | Crazyflie through crazyswarm2 | `battery`, `crazyflie_radio_battery`, `drone_armable`, `ekf_convergence` | `robot_name: cf1` | the verify steps `verify_flight_happened` and `verify_ext_pose_age`, and the analysis windows of `rosout_trim_utils` |
+| `spot` | Spot through spot_ros2 | none | `spot_name: spot` | the lease table in the web interface, for an action that echoes `<robot>/status/leases` |
 | `px4` | PX4 through the uXRCE-DDS bridge | `px4_preflight_pass` | | |
 
 What the checks verify:
@@ -30,7 +30,6 @@ What the checks verify:
 - `crazyflie_radio_battery`: the voltage over the radio, with cflib, before the stack starts. It must run alone, because the radio allows one user at a time, so it belongs to the `pre_launch` stage of a checklist.
 - `drone_armable`: the supervisor state of the drone allows it to arm.
 - `ekf_convergence`: the onboard estimate agrees with motion capture.
-- `graph_nav_localized`: Spot is localized on its GraphNav map.
 - `px4_preflight_pass`: PX4 reports that it would arm now.
 
 [[gate-checks]] lists the arguments of every check.
@@ -38,7 +37,7 @@ What the checks verify:
 ## How an adapter takes part
 
 - **Gate checks.** The gate looks for a check in the project's own checks first, then in the enabled adapters, then in the backend, then in the general package. See [[own-gate-checks]].
-- **Names.** An adapter's default names fill the placeholders of the [[record-profiles|record profiles]], under the names that the project sets in `trials.yaml` under `record_profiles:`. A project whose drone has another name sets `cf_name` there, and a project that keeps the default relies on `cf1`.
+- **Names.** An adapter's default names fill the placeholders of the [[record-profiles|record profiles]], under the names that the project sets in `trials.yaml` under `record_profiles:`. A project whose drone has another name sets `robot_name` there, and a project that keeps the default relies on `cf1`. The older key `cf_name` still works as an alias of `robot_name`.
 - **Concurrency.** An adapter says which of its checks are read-only probes that may share a gate batch, and which must run alone, with the reason.
 - **Sentences.** An adapter gives the spoken sentence of a failed check, for example the measured battery voltage and the advice to swap the battery. See [[spoken-cues]].
 - **Helpers.** A verify step or an analysis imports a helper as a module, for example `robofacts_ros2.adapters.crazyflie.verify_flight_happened`.

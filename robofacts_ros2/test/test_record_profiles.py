@@ -103,7 +103,7 @@ def test_the_adapters_bring_the_robot_names(project):
         build_topics("flight")
     (project / "trials.yaml").write_text(
         "experiments_root: experiments\nproject_root: .\nbackend: ros2\nadapters: [crazyflie]\n")
-    assert rp.names() == {"cf_name": "cf1"}
+    assert rp.names() == {"cf_name": "cf1", "robot_name": "cf1"}
     assert build_topics("flight")[0] == "/cf1/pose"
 
 

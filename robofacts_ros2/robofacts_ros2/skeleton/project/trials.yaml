@@ -19,5 +19,5 @@ backend: ros2
 #   owned_containers: [my_container]       #   composable containers the project's launches start
 #   kinds: {my_kind: "ros2 launch.*my_subsystem"}
 # record_profiles:                         # the names that fill the placeholders of experiments/common/config/record_profiles.yaml
-#   cf_name: cf1                           #   (an enabled adapter brings its own default)
+#   robot_name: rover1                     #   (an enabled adapter brings its own default)
 #   camera: /camera

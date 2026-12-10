@@ -36,7 +36,7 @@ With a drone: `pip install cflib`, plug in a Crazyradio, set `uri` in `config/dr
 1. The drone stands on its mark on a flat, textured floor, nobody within 1.5 m. No other program holds the Crazyradio.
 2. Terminal 1, in `examples/cflib_hover`: `trials gate --checklist experiments/cflib_hover/config/preflight_checklist.json`. Expect four PASS lines (stop latch, battery, Flow deck, recording directory) and the two operator confirmations. Nothing arms.
 3. Terminal 2, in `examples/cflib_hover`: type `trials tool estop.sh --soft` without Enter, so a landing is one key away. `trials tool estop.sh --list` shows what each stop does.
-4. Terminal 1: `trials run experiments/cflib_hover/campaigns/baseline.yaml --limit 1 --execute`. The runner power-cycles the drone, runs the gate, starts the recorder and asks you to type `fly`. The drone takes off to 0.5 m, holds 10 s and lands. The verify step prints `PASS: airborne ... landed`.
+4. Terminal 1: `trials run experiments/cflib_hover/campaigns/baseline.yaml --limit 1 --execute`. The runner power-cycles the drone, runs the gate, starts the recorder and asks you to type `go`. The drone takes off to 0.5 m, holds 10 s and lands. The verify step prints `PASS: airborne ... landed`.
 5. To stop: Ctrl+C in terminal 1, or Enter in terminal 2 (`--soft`): the drone lands. `trials tool estop.sh` without a flag is the emergency: it cuts the motors and the drone falls. The physical stop you use for the drone stays the primary one.
 6. After a stop, the next trial is refused for 120 s. When the drone is safe: `rm /tmp/trial_stop_latch`.
 7. `trials index --experiment cflib_hover --summary` lists the trial. A stopped or refused trial does not count.

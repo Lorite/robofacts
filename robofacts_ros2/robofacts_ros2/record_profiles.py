@@ -81,10 +81,11 @@ def is_heavy_topic(topic: str, patterns=None) -> bool:
         return False
     return any(p in topic for p in (heavy_topic_patterns() if patterns is None else patterns))
 
-def build_record_command(profile: str, output: str, cf_name: str = None,
+def build_record_command(profile: str, output: str, robot_name: str = None,
                          storage: str = "mcap", max_duration_sec: int = 0,
                          compression: bool = False, **kwargs) -> List[str]:
-    """Assemble the full ``ros2 bag record`` argv for a profile."""
+    """Assemble the full ``ros2 bag record`` argv for a profile. ``robot_name`` (or its older
+    spelling ``cf_name=``) fills the profile's robot placeholder, as in ``build_topics``."""
     cmd = ["ros2", "bag", "record", "-s", storage, "-o", output]
     if compression:
         cmd += ["--compression-mode", "file", "--compression-format", "zstd"]
@@ -94,14 +95,17 @@ def build_record_command(profile: str, output: str, cf_name: str = None,
         # bag cleanly, exactly like the operator's Ctrl-C.
         cmd = ["timeout", "--preserve-status", "-s", "INT",
                str(max_duration_sec)] + cmd
-    return cmd + build_topics(profile, cf_name=cf_name, **kwargs)
+    return cmd + build_topics(profile, robot_name=robot_name, **kwargs)
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="trials profiles", description=__doc__.splitlines()[0])
     ap.add_argument("profile", nargs="?", help="a profile name (omit with --list)")
     ap.add_argument("--list", action="store_true",
                     help="list the profiles in force, their size notes and their files")
-    ap.add_argument("--cf-name", default=None, help="default: trials.yaml record_profiles.cf_name, else the adapter's")
+    ap.add_argument("--robot-name", "--cf-name", dest="robot_name", default=None,
+                    help="the name that fills {robot_name} and its older spelling {cf_name} "
+                         "(default: trials.yaml record_profiles.robot_name or "
+                         "record_profiles.cf_name, else the adapter's)")
     ap.add_argument("--output", default="", help="bag output directory (-o)")
     ap.add_argument("--storage", default="mcap")
     ap.add_argument("--max-duration-sec", type=int, default=0)
@@ -122,13 +126,13 @@ def main(argv=None) -> int:
             print(f"{name:32s} {spec['size'] or '-'}")
         print("files: " + ", ".join(str(p) for p in profile_files()), file=sys.stderr)
         return 0
-    topics = build_topics(args.profile, cf_name=args.cf_name)
+    topics = build_topics(args.profile, robot_name=args.robot_name)
     if args.topics_only:
         print("\n".join(topics))
         return 0
     if not args.output:
         ap.error("--output is required unless --topics-only is given")
-    cmd = build_record_command(args.profile, args.output, cf_name=args.cf_name,
+    cmd = build_record_command(args.profile, args.output, robot_name=args.robot_name,
                                storage=args.storage,
                                max_duration_sec=args.max_duration_sec,
                                compression=args.compression)

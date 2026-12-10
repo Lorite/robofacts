@@ -440,7 +440,8 @@ def test_the_settings_come_from_the_given_experiments_root_not_the_working_direc
     monkeypatch.chdir(_foreign_project(tmp_path))
     for var in ("TRIALS_PROJECT_ROOT", "TRIALS_EXPERIMENTS_ROOT", backend.ENV_BACKEND):
         monkeypatch.delenv(var, raising=False)
-    assert record_profiles.names(experiments) == {"cf_name": "my_drone"}
+    # cf_name is the older spelling of robot_name (0.1.3): a file that sets one sets both.
+    assert record_profiles.names(experiments) == {"cf_name": "my_drone", "robot_name": "my_drone"}
     assert record_profiles.default_cf_name(experiments) == "my_drone"
     assert record_profiles.default_record_profile(experiments) == "custom"
     assert adapters.enabled(experiments) == []

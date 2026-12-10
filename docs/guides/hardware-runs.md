@@ -26,9 +26,9 @@ Every trial belongs to one domain: simulation or hardware. The domain decides wh
 
 **The gate runs before every trial.** A check that passed minutes ago proves nothing about now, so the runner runs the gate again seconds before each trial. Each verdict goes into the trial's metadata and into the gate log, `runs/preflight_gate.jsonl`. A gate that cannot run has not passed.
 
-**The runner waits until the operator types `fly`.** After the gate passes and before the recorder starts, the runner stops at the pose pause, so that you can pose the robot without a race. On a [[hardware-runs#Which trial is a hardware trial|hardware trial]], type `fly` and Enter to record and act, or `no` to abort. Any other answer asks again, and after three tries the trial aborts. The recorder and the action do not start before `fly`, and an aborted trial records nothing. In a simulation trial, Enter is enough. The trial's domain decides, so a hardware level inside a `simulation: true` experiment also waits for `fly`.
+**The runner waits until the operator types `go`.** After the gate passes and before the recorder starts, the runner stops at the pose pause, so that you can pose the robot without a race. On a [[hardware-runs#Which trial is a hardware trial|hardware trial]], type `go` and Enter to record and act, or `no` to abort. The word `fly` of the versions before 0.1.3 also works. Any other answer asks again, and after three tries the trial aborts. The recorder and the action do not start before `go`, and an aborted trial records nothing. In a simulation trial, Enter is enough. The trial's domain decides, so a hardware level inside a `simulation: true` experiment also waits for `go`.
 
-**A hardware run needs a terminal on stdin.** When stdin is not a terminal, nobody could type `fly`, so `trials run --execute` refuses a hardware trial. This also holds for `--scratch`.
+**A hardware run needs a terminal on stdin.** When stdin is not a terminal, nobody could type `go`, so `trials run --execute` refuses a hardware trial. This also holds for `--scratch`.
 
 **`--no-pause` skips the confirmation.** With `--no-pause`, the runner does not stop at the pose pause, and it accepts a hardware run without a terminal. Without a terminal, the runner prints the operator steps with a line that says that nobody waited for them. Use `--no-pause` only when another person or system confirms that the robot is ready.
 
@@ -53,7 +53,7 @@ The web interface refuses the same cases before the run starts:
 
 ## What the operator sees and hears
 
-At the start of every hardware trial, the run log names where `estop.sh` on this machine reaches each robot. On a NO-GO, the runner prints each failed check, and with [[spoken-cues]] the voice says up to three of them. On a GO, the voice says by default "The gate passed. Type fly when you are ready."
+At the start of every hardware trial, the run log names where `estop.sh` on this machine reaches each robot. On a NO-GO, the runner prints each failed check, and with [[spoken-cues]] the voice says up to three of them. On a GO, the voice says by default "The gate passed. Type go when you are ready."
 
 ## Related pages
 

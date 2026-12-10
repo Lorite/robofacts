@@ -36,7 +36,6 @@ The robot adapters add the checks of one robot family. A project gets them when 
 | `crazyflie_radio_battery` | crazyflie | the battery, read over the radio with cflib. A pre-launch check: it opens its own radio link, so it runs before the driver holds the radio |
 | `drone_armable` | crazyflie | the drone is in a state where it can fly: not locked by an emergency stop, not tumbled, armable |
 | `ekf_convergence` | crazyflie | the onboard estimate agrees with the motion-capture pose now |
-| `graph_nav_localized` | spot | Spot is localized to its GraphNav map, not only running the map node |
 | `px4_preflight_pass` | px4 | PX4 reports `pre_flight_checks_pass=true`: PX4 can refuse to arm while every stream still flows |
 
 ## A checklist entry

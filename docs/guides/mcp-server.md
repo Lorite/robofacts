@@ -71,4 +71,4 @@ On a ROS 2 project, the server must import `robofacts_ros2` like every other com
 
 ## What stays with the operator
 
-An agent prepares, and a person executes. A typical session: the agent calls `validate_experiment` until READY, `plan_campaign` to see the missing cells, and `dry_run_campaign` to get the commands. The operator reads them and runs the `--execute` command in a terminal. For a trial with a real robot, the rules of [[hardware-runs]] apply, and the pose pause waits for a person to type `fly`.
+An agent prepares, and a person executes. A typical session: the agent calls `validate_experiment` until READY, `plan_campaign` to see the missing cells, and `dry_run_campaign` to get the commands. The operator reads them and runs the `--execute` command in a terminal. For a trial with a real robot, the rules of [[hardware-runs]] apply, and the pose pause waits for a person to type `go`.

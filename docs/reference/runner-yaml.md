@@ -45,7 +45,7 @@ hosts:
 | `robots` | list | no | empty | The robots of [[robots-and-hosts|robots.yaml]] that this experiment uses. Their `reset` steps run before the stack starts, unless the campaign opts out. |
 | `bags_root` | string | no | `repo` | Where the runner writes the recordings: `repo`, `external` (the destination of [[storage-yaml|storage.yaml]] for the recording host) or a path. A host entry may set its own. `--bags-root` wins over both. |
 | `project_root` | path | no | the project root | The working directory of every command of this file. |
-| `cf_name` | string | no | `record_profiles.cf_name` of `trials.yaml` | The name that fills the `{cf_name}` placeholder of the record profiles. A launch argument `cf_name` of the trial wins over it. |
+| `robot_name` | string | no | `record_profiles.robot_name` of `trials.yaml` | The name that fills the `{robot_name}` placeholder of the record profiles. A launch argument `robot_name` of the trial wins over it. `cf_name`, the key of the versions before 0.1.3, is an alias of `robot_name`, as a key, a placeholder and a launch argument. |
 | `livestream` | string or mapping | no | none | A viewer side launch, as a command or `{command}`. It starts only when a run turns its step on in the web interface. |
 
 ### The fields of a step
