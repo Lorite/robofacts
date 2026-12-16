@@ -18,6 +18,11 @@
 #   - Unreadable == FAIL. Silence must never be mistaken for consent.
 # =============================================================================
 
+# Numbers in the C locale. Under a locale with a decimal comma (LC_NUMERIC=en_DK.UTF-8, de_DE.UTF-8, ...) awk and
+# printf write 1.25 as "1,250" and read it back as 1, so a check would misjudge a rate, a value or a threshold, and
+# a JSON line it prints would be invalid. Every check sources this file, so they all compute in the C locale.
+export LC_NUMERIC=C
+
 # --- exit codes ---------------------------------------------------------------
 PF_PASS=0
 PF_FAIL=1
