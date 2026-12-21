@@ -281,23 +281,6 @@ class ExploreResult:
     connect: Dict[str, Any] = field(default_factory=dict)
 
 
-class _Tee:
-    """Mirror stdout into the exploration's run log, colour codes stripped."""
-
-    def __init__(self, stream, sink):
-        self._stream, self._sink = stream, sink
-
-    def write(self, text):
-        try:
-            self._sink.write(tr._ANSI_RE.sub("", text))
-            self._sink.flush()
-        except (OSError, ValueError):
-            pass
-        return self._stream.write(text)
-
-    def flush(self):
-        self._stream.flush()
-
 
 def _exited(proc) -> Optional[int]:
     """The exit code of a started process, or None while it runs (or cannot tell)."""
@@ -849,6 +832,7 @@ class ExploreControls:
                 while _exited(proc) is None:
                     tick.wait(0.5)
                 tick.wait(0.3)   # the pump thread's last lines
+                _let_go_of_file(proc)
             try:
                 for line in log_path.read_text(encoding="utf-8").splitlines()[-15:]:
                     print(line)
@@ -1011,10 +995,10 @@ def run_explore(campaign: "cs.Campaign", config: tr.RunnerConfig, experiments_ro
             return result
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    log_file = (out_dir / "run.log").open("w", encoding="utf-8")
+    # A SharedFile: the stack's pump thread prints into it while it is closed at the end.
+    log_file = rx.SharedFile((out_dir / "run.log").open("w", encoding="utf-8"))
     events_file = (out_dir / "parameter_events.jsonl").open("w", encoding="utf-8")
-    saved_stdout = sys.stdout
-    sys.stdout = _Tee(saved_stdout, log_file)
+    saved_stdout = rx.set_stdout(tr.RunLogTee(sys.stdout, log_file))
     cwd = config.project_root
     procs: Dict[str, Any] = {}
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -1100,6 +1084,7 @@ def run_explore(campaign: "cs.Campaign", config: tr.RunnerConfig, experiments_ro
                 result.detail = f"{result.detail} | stop {name} failed: {exc}".strip(" |")
         # The pump thread of the log may still be writing its last lines.
         time.sleep(0.5)
+        _let_go_of_file(procs.get("params"))
         events_file.close()
         try:
             lines = (out_dir / "parameter_events.jsonl").read_text(encoding="utf-8").splitlines()
@@ -1126,9 +1111,18 @@ def run_explore(campaign: "cs.Campaign", config: tr.RunnerConfig, experiments_ro
         for line in changed:
             print(f"[explore]   {line}")
         print(f"[explore] written to {out_dir / 'parameter_changes.yaml'}")
-        sys.stdout = saved_stdout
-        log_file.close()
+        tr._close_run_log(saved_stdout, log_file, [])
     return result
+
+
+def _let_go_of_file(proc) -> None:
+    """Detach the file that a background process's pump writes into, before it is closed.
+
+    The pump thread may still write the last lines of a stopped process. Its LineSink waits
+    for a write in progress and then holds any later line, so no write meets the close."""
+    sink = getattr(proc, "output_sink", None)
+    if sink is not None:
+        sink.detach()
 
 
 def main(argv=None) -> int:

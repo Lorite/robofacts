@@ -70,6 +70,7 @@ from robofacts import trial_decisions as td
 from robofacts import trial_index as ti
 from robofacts import trial_records as trec
 from robofacts import trial_runner as tr
+from robofacts import remote_exec_utils as rx
 from robofacts import roots
 from robofacts import tools
 
@@ -237,6 +238,37 @@ SLOT_BUSY = ("A campaign or an exploration is already running. Two stacks sharin
              "or stop it first.")
 
 
+class RunTee:
+    """Mirror the runner's stdout into a run's log in the browser AND the terminal. Thread safe.
+
+    The runner prints its stage transitions, gate verdicts and the streamed output of remote
+    commands. A UI that cannot see them forces the operator back to the terminal the UI exists
+    to replace. The pump threads of the stack and the recorder print through this tee while
+    the run's worker thread prints too, so one lock serializes the writes (before 0.1.5 two
+    unlocked copies of this class stood in start_run and start_explore).
+
+    Caveat: ``redirect_stdout`` swaps the process-wide ``sys.stdout``, so anything else
+    printing while a run is active also lands in that run's log, and two runs at once nest
+    their redirects in the wrong order: the later one's log stops getting lines, and
+    ``sys.stdout`` stays on a finished run's tee (a dry run during an executed run, for
+    example). RunManager therefore starts one run at a time, a dry run too, and nothing else
+    here writes to stdout. If either stops being true, pass an explicit log callback into
+    run_plan instead.
+    """
+
+    def __init__(self, stream, run) -> None:
+        self._stream, self._run = stream, run
+        self._lock = threading.Lock()
+
+    def write(self, text):
+        with self._lock:
+            self._run.append_log(text)
+            return self._stream.write(text)
+
+    def flush(self):
+        self._stream.flush()
+
+
 class RunSlotBusy(RuntimeError):
     """An executed run or an exploration was refused: another one holds the rig."""
 
@@ -273,7 +305,7 @@ class RunManager:
     cannot both pass it.
 
     No run starts while another one is in progress, a dry run included: each
-    run's log is a redirect of the process-wide stdout (see _Tee), and two at
+    run's log is a redirect of the process-wide stdout (see RunTee), and two at
     once break the executed run's log. ``busy()``
     still counts only the run that holds the rig, so the stop always targets
     the executing run.
@@ -369,34 +401,6 @@ class RunManager:
                 "commands": [" ".join(c) for c in result.commands],
             })
 
-        class _Tee:
-            """Mirror the runner's stdout into the run log AND the terminal.
-
-            The runner prints its stage transitions, gate verdicts and the
-            streamed output of remote commands; a UI that cannot see them
-            forces the operator back to the terminal the UI exists to replace.
-
-            Caveat: ``redirect_stdout`` swaps the process-wide ``sys.stdout``,
-            so anything else printing while a run is active also lands in that
-            run's log, and two runs at once nest their redirects in the wrong
-            order: the later one's log stops getting lines, and ``sys.stdout``
-            stays on a finished run's tee (a dry run during an executed run, for
-            example). RunManager therefore starts one run at
-            a time, a dry run too, and nothing else here writes to stdout. If
-            either stops being true, pass an explicit log callback into
-            run_plan instead.
-            """
-
-            def __init__(self, stream, sink):
-                self._stream, self._sink = stream, sink
-
-            def write(self, text):
-                self._sink.append_log(text)
-                return self._stream.write(text)
-
-            def flush(self):
-                self._stream.flush()
-
         def wait_in_browser(kind: str, what: str, log_line: str) -> bool:
             """The UI's confirmation surface for the runner's operator waits.
 
@@ -434,7 +438,9 @@ class RunManager:
         def worker() -> None:
             import contextlib
             try:
-                with contextlib.redirect_stdout(_Tee(sys.stdout, run)):
+                tee = RunTee(sys.stdout, run)
+                rx.keep_alive(tee)   # it outlives a print() in progress in a pump thread
+                with contextlib.redirect_stdout(tee):
                     tr.run_plan(plan, config, bags_dir, dry_run=not executed, limit=limit,
                                 slim=executed, on_result=record, gate=gate,
                                 steps=steps, hold_s=hold_s, keep_stack=keep_stack,
@@ -496,17 +502,6 @@ class RunManager:
             self._claim(run, after=after)
             self._runs[run_id] = run
 
-        class _Tee:
-            def __init__(self, stream, sink):
-                self._stream, self._sink = stream, sink
-
-            def write(self, text):
-                self._sink.append_log(text)
-                return self._stream.write(text)
-
-            def flush(self):
-                self._stream.flush()
-
         def confirm_steps(trial, steps_list) -> bool:
             run._go.clear()
             if run._abort:   # an abort's wake-up, erased by the clear (see wait_in_browser)
@@ -535,7 +530,9 @@ class RunManager:
                             raise RuntimeError(f"exploration {after.run_id} did not stop in 300 s")
                         time.sleep(0.5)
                     run.append_log(f"[explore] exploration {after.run_id} is {after.state}: starting")
-                with contextlib.redirect_stdout(_Tee(sys.stdout, run)):
+                tee = RunTee(sys.stdout, run)
+                rx.keep_alive(tee)   # it outlives a print() in progress in a pump thread
+                with contextlib.redirect_stdout(tee):
                     result = engine.run_explore(campaign, config, root, dry_run=False,
                                             stop=run._stop, label=campaign_file,
                                             confirm_steps=confirm_steps, on_ready=on_ready,

@@ -93,6 +93,59 @@ def _c(code: str, text: str) -> str:
     return f"\x1b[{code}m{text}\x1b[0m" if _COLOR else text
 
 
+class RunLogTee:
+    """``sys.stdout`` while a trial runs: each write goes to the console stream and, without
+    its ANSI colors, into the trial's run log.
+
+    The pump threads of the stack, the aux launches and the recorder print through this tee
+    while the main thread prints, and at the end the main thread closes the run log. The log
+    is a remote_exec_utils.SharedFile, whose lock keeps every write apart from the close, so
+    a thread that still holds this tee after the close writes to the console only.
+    """
+
+    def __init__(self, stream, log) -> None:
+        self._stream, self._log = stream, log
+
+    def write(self, text):
+        log = self._log
+        if log is not None:
+            try:
+                log.write(_ANSI_RE.sub("", text))
+            except (OSError, ValueError):   # a closed or broken log: the console still gets it
+                self._log = None
+        return self._stream.write(text)
+
+    def flush(self):
+        self._stream.flush()
+
+
+def _open_run_log(path: Path, mode: str):
+    """The run log at ``path``, as a SharedFile for its several writers, or None."""
+    from .remote_exec_utils import SharedFile
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return SharedFile(path.open(mode, encoding="utf-8"))
+    except OSError:
+        return None
+
+
+def _close_run_log(saved_stdout, log, sinks) -> None:
+    """Put ``saved_stdout`` back and close a run log that several threads write.
+
+    sys.stdout first, so new prints go to the console. The process sinks then let go of the
+    log, so a quiet sink holds the lines that follow for the next log (LineSink). The close
+    waits for a write in progress, and a later write through the tee goes to the console."""
+    from .remote_exec_utils import set_stdout
+    set_stdout(saved_stdout)   # the tee stays alive for a print() in progress elsewhere
+    for sink in sinks:
+        sink.detach()
+    if log is not None:
+        try:
+            log.close()
+        except OSError:
+            pass
+
+
 class RunnerError(Exception):
     """The runner configuration is unusable."""
 
@@ -1564,30 +1617,23 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     # at 09:00, so the run log is written where the trial is, not where the
     # operator happened to be standing.
     log_path = bags_dir.parent / "runs" / f"{bag_dir.name}.log"
-    try:
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        log_file = log_path.open("w", encoding="utf-8")
-    except OSError:
-        log_file = None
+    log_file = _open_run_log(log_path, "w")
 
-    class _LogTee:
-        def __init__(self, stream, sink):
-            self._stream, self._sink = stream, sink
-
-        def write(self, text):
-            try:
-                self._sink.write(_ANSI_RE.sub("", text))
-                self._sink.flush()
-            except (OSError, ValueError):
-                pass
-            return self._stream.write(text)
-
-        def flush(self):
-            self._stream.flush()
-
+    from .remote_exec_utils import LineSink, output_sinks, set_stdout
     _saved_stdout = sys.stdout
     if log_file is not None:
-        sys.stdout = _LogTee(_saved_stdout, log_file)
+        set_stdout(RunLogTee(_saved_stdout, log_file))
+    # A continuous session's stack (and its aux launches) outlived the previous trial's run
+    # log: their sinks write into this trial's log from now on (LineSink).
+    for sink in output_sinks((session or {}).get("procs")):
+        if log_file is not None:
+            sink.attach(log_file)
+
+    def quiet_sink():
+        """The output sink of a process this trial starts: into the run log only, or None to
+        print (remote_exec_utils.start_background)."""
+        return LineSink(quiet=True, file=log_file) if quiet_children else None
+
     leaving: Optional[BaseException] = None
     try:
         # The live steps, as the trial starts: the web interface shows them on the run page
@@ -1662,8 +1708,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
 
         if launch_cmd:
             procs["launch_stack"] = hooks.start_background(
-                launch_cmd, target, cwd=cwd, label="stack",
-                quiet_sink=log_file if quiet_children else None)
+                launch_cmd, target, cwd=cwd, label="stack", quiet_sink=quiet_sink())
             mark("launch")
             trace_step("launch", "launch", ok=True, note="started in the background")
             time.sleep(config.settle_s)
@@ -1671,8 +1716,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         for name, cmd in aux_cmds:
             print(f"[aux] {name}")
             procs[f"aux:{name}"] = hooks.start_background(
-                cmd, target, cwd=cwd, label=name,
-                quiet_sink=log_file if quiet_children else None)
+                cmd, target, cwd=cwd, label=name, quiet_sink=quiet_sink())
             mark(f"aux:{name}")
             trace_step(f"aux:{name}", "aux", ok=True, note="started in the background")
         # T-0 GATE, here and not earlier: most of what it checks (camera
@@ -1843,8 +1887,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                                  cwd=cwd, check=False)
         if record_cmd:
             procs["record"] = hooks.start_background(
-                record_cmd, target, cwd=cwd, label="recorder",
-                quiet_sink=log_file if quiet_children else None)
+                record_cmd, target, cwd=cwd, label="recorder", quiet_sink=quiet_sink())
             mark("record")
             trace_step("record", "record", ok=True, note="recorder started in the background")
             time.sleep(1.0)
@@ -1964,20 +2007,23 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                     announce("record_end")
             print(f"[runner] teardown done in {time.monotonic() - _t_teardown:.1f} s")
             mark("teardown_done")
-            sys.stdout = _saved_stdout
+            # Every process of this trial and of the session lets go of the run log before it
+            # closes: a pump thread may still print (the stopped processes' last lines, the
+            # session's stack that keeps running).
+            sinks = output_sinks(procs, (session or {}).get("procs"))
+            _close_run_log(_saved_stdout, log_file, sinks)
             if log_file is not None:
                 print(f"[runner] run log: {log_path}")
-                log_file.close()
                 # The verify steps, the probes and the metadata follow, and their
                 # output belongs in the same run log, not only on the console.
                 # Reopened for appending. The public run_trial() restores stdout
-                # on every return path.
-                try:
-                    post_log = log_path.open("a", encoding="utf-8")
-                    _ctx["post_log"] = (_saved_stdout, post_log)
-                    sys.stdout = _LogTee(_saved_stdout, post_log)
-                except OSError:
-                    pass
+                # and closes it on every return path (_close_run_log).
+                post_log = _open_run_log(log_path, "a")
+                if post_log is not None:
+                    _ctx["post_log"] = (_saved_stdout, post_log, sinks)
+                    set_stdout(RunLogTee(_saved_stdout, post_log))
+                    for sink in sinks:
+                        sink.attach(post_log)
         if held and leaving is None:
             raise deferred_interrupt(held[0])
     # For a run after a hard kill from here on (recover_killed_trial): the recorder and the
@@ -2576,12 +2622,7 @@ def _run_trial_logged(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config
         raise
     finally:
         if "post_log" in ctx:
-            saved, post_log = ctx.pop("post_log")
-            sys.stdout = saved
-            try:
-                post_log.close()
-            except OSError:
-                pass
+            _close_run_log(*ctx.pop("post_log"))
     # A dry run writes nothing, including a dry run REFUSED before its preview.
     if result.status == "dry-run" or not ledger or kwargs.get("dry_run", True):
         return result

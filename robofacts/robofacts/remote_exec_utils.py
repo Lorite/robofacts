@@ -15,6 +15,7 @@ files back.
 from __future__ import annotations
 
 import base64
+import collections
 import contextlib
 import os
 import re
@@ -128,6 +129,163 @@ def local_setup_command(cmd: list[str], files: Iterable[str], shell: str = 'zsh'
     return [shell, '-c', chain + f'exec {shlex.join(cmd)}']
 
 
+#: The objects that stopped being sys.stdout, the newest 4096, kept alive on purpose (set_stdout).
+_RETIRED_STDOUT: collections.deque = collections.deque(maxlen=4096)
+
+
+def keep_alive(stream) -> None:
+    """Keep ``stream`` alive after it stops being sys.stdout (see set_stdout), for a caller that
+    replaces sys.stdout another way (contextlib.redirect_stdout)."""
+    _RETIRED_STDOUT.append(stream)
+
+
+def set_stdout(stream):
+    """Make ``stream`` sys.stdout, keep the object it replaces alive, and return that object.
+
+    print() holds sys.stdout as a borrowed reference while it runs, in Python versions without
+    the fix of CPython gh-130163 (the fix went into its main, 3.13 and 3.12 branches, and the
+    issue names none for 3.10, the Python of Ubuntu 22.04). When one thread replaces sys.stdout
+    and the old object loses its last reference, a print() in progress in another thread (the
+    pump thread of a stack) uses freed memory, and the process dies of a segmentation fault: a
+    rare crash in a continuous session, reproduced on Python 3.10 on 2026-12-21. Every object
+    that the runner, Explore or the web interface takes out of sys.stdout is kept here, so it
+    outlives each print() that may still hold it.
+    """
+    old = sys.stdout
+    keep_alive(old)
+    sys.stdout = stream
+    return old
+
+
+class SharedFile:
+    """A text file that several threads write: one lock serializes write, flush and close.
+
+    The run log of a trial has several writers: the main thread's prints (through the
+    runner's tee) and the pump threads of the stack, the aux launches and the recorder (in
+    quiet mode). A write and the close never overlap, and a write after the close raises
+    ValueError like a closed file, which every writer catches. Before 0.1.5 the writers used
+    the open file directly, and a write could meet its close in a continuous session.
+    """
+
+    def __init__(self, file) -> None:
+        self._file = file
+        self._lock = threading.Lock()
+
+    @property
+    def closed(self) -> bool:
+        return self._file is None
+
+    def write(self, text: str) -> int:
+        with self._lock:
+            if self._file is None:
+                raise ValueError("I/O operation on a closed run log.")
+            count = self._file.write(text)
+            self._file.flush()
+            return count
+
+    def writelines(self, lines) -> None:
+        self.write("".join(lines))
+
+    def flush(self) -> None:
+        with self._lock:
+            if self._file is not None:
+                self._file.flush()
+
+    def close(self) -> None:
+        """Close the file once every write in progress has ended. A second close does nothing."""
+        with self._lock:
+            file, self._file = self._file, None
+        if file is not None:
+            file.close()
+
+
+class LineSink:
+    """Where the output lines of one background process go. Thread safe.
+
+    The pump thread of a background process (the stack, an aux launch, the recorder) writes
+    every line here. A sink that is not quiet prints the line through ``print``, so it reaches
+    the terminal and any tee that stands in ``sys.stdout`` at that moment (the runner's run-log
+    tee, the web interface's tee), which take their own locks. A quiet sink writes the line
+    only into the run log that the runner attached.
+
+    The runner hands a quiet sink the run log as a SharedFile, whose lock keeps a write from
+    meeting the close. Before 0.1.5 the pump wrote into the trial's run log directly: in a
+    continuous session the stack outlives that file, a write could meet its close, and in quiet
+    mode the first write after the close raised and ended the pump, so the stack's pipe was no
+    longer drained. A pump that is not quiet writes through a stream that it holds itself,
+    never through print() (set_stdout says why).
+
+    A continuous session's stack keeps its sink across trials, and each trial attaches its own
+    run log in turn. Lines that a quiet sink receives while no run log is attached (between
+    two trials) are kept, the newest ``keep`` of them, and go into the next run log attached.
+    """
+
+    def __init__(self, *, quiet: bool = False, file=None, keep: int = 2000) -> None:
+        self.quiet = quiet
+        self._lock = threading.Lock()
+        self._file = None
+        self._held: collections.deque = collections.deque(maxlen=keep)
+        self._dropped = 0
+        if file is not None:
+            self.attach(file)
+
+    def attach(self, file) -> None:
+        """Send the lines into ``file`` from now on, first the ones held since the last detach."""
+        with self._lock:
+            self._file = file
+            if not self._held:
+                return
+            try:
+                older = f", {self._dropped} older line(s) dropped" if self._dropped else ""
+                file.write(f"[runner] {len(self._held)} line(s) of this process from before "
+                           f"this run log{older}:\n")
+                file.writelines(f"{line}\n" for line in self._held)
+                file.flush()
+            except (OSError, ValueError):
+                self._file = None
+                return
+            self._held.clear()
+            self._dropped = 0
+
+    def detach(self):
+        """Stop writing into the attached file and return it. A write in progress ends first."""
+        with self._lock:
+            file, self._file = self._file, None
+            return file
+
+    def write_line(self, line: str) -> None:
+        if not self.quiet:
+            # Not print(): a local holds the stream for both calls, whatever replaces
+            # sys.stdout meanwhile (set_stdout says why), and the line goes out in one write.
+            out = sys.stdout
+            if out is not None:
+                out.write(f"{line}\n")
+                out.flush()
+            return
+        with self._lock:
+            if self._file is not None:
+                try:
+                    self._file.write(f"{line}\n")
+                    self._file.flush()
+                    return
+                except (OSError, ValueError):   # a broken log: hold the lines instead
+                    self._file = None
+            if len(self._held) == self._held.maxlen:
+                self._dropped += 1
+            self._held.append(line)
+
+
+def output_sinks(*proc_maps) -> list:
+    """The LineSink of every process in these name-to-process maps, each sink once."""
+    found: list = []
+    for procs in proc_maps:
+        for proc in (procs or {}).values():
+            sink = getattr(proc, "output_sink", None)
+            if sink is not None and all(sink is not known for known in found):
+                found.append(sink)
+    return found
+
+
 def start_background(
     cmd: list[str],
     target: RemoteTarget | None,
@@ -150,12 +308,15 @@ def start_background(
     redirection (the UI's log tee) as well. Lines are labelled so a reader can
     tell the stack from the recorder.
 
-    ``quiet_sink``: a writable file object that receives the tagged lines
-    INSTEAD of ``print``. With the runner's stdout tee'd into the run log,
-    every child line would also reach the operator's terminal and bury the
-    campaign narrative (gate verdicts, trial status, dwell countdown) in
-    `[stack]` noise. Passing the run-log file here keeps the log complete
+    ``quiet_sink``: a quiet LineSink, or a writable file object (wrapped in one),
+    that receives the tagged lines INSTEAD of ``print``. With the runner's stdout
+    tee'd into the run log, every child line would also reach the operator's
+    terminal and bury the campaign narrative (gate verdicts, trial status, dwell
+    countdown) in `[stack]` noise. Passing the run log here keeps the log complete
     while the terminal keeps only the narrative.
+
+    The returned process carries its sink as ``proc.output_sink``, so the runner can
+    detach a run log before it closes it and attach the next trial's (LineSink).
     """
     if target is None:
         proc = subprocess.Popen(cmd, cwd=str(cwd), preexec_fn=os.setsid,
@@ -168,15 +329,21 @@ def start_background(
                                 text=True, bufsize=1)
 
     tag = f"[{label}] " if label else ""
+    if isinstance(quiet_sink, LineSink):
+        sink = quiet_sink
+    elif quiet_sink is not None:
+        sink = LineSink(quiet=True, file=quiet_sink)
+    else:
+        sink = LineSink()
+    proc.output_sink = sink  # type: ignore[attr-defined]
 
     def _pump() -> None:
         try:
             for line in proc.stdout:  # type: ignore[union-attr]
-                if quiet_sink is not None:
-                    quiet_sink.write(f"{tag}{line.rstrip()}\n")
-                    quiet_sink.flush()
-                else:
-                    print(f"{tag}{line.rstrip()}", flush=True)
+                try:
+                    sink.write_line(f"{tag}{line.rstrip()}")
+                except Exception:  # noqa: BLE001 - a failed write must never stop the draining
+                    pass
         except Exception:  # noqa: BLE001 - a dead pipe must never kill the run
             pass
 
@@ -483,7 +650,10 @@ def _drain(proc: subprocess.Popen, captured: list) -> threading.Thread:
     def _pump():
         try:
             for line in proc.stdout:
-                print(line, end="", flush=True)
+                out = sys.stdout   # held for both calls (set_stdout says why)
+                if out is not None:
+                    out.write(line)
+                    out.flush()
                 captured.append(line)
         except (OSError, ValueError):
             pass
