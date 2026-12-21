@@ -769,7 +769,7 @@ def render_condition_coverage(cov: Dict[str, Any]) -> str:
 # CLI
 # --------------------------------------------------------------------------- #
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials index", description=__doc__.splitlines()[0])
     roots.add_root_arguments(ap)
     ap.add_argument("--experiment", help="restrict to one experiment")
     ap.add_argument("--factors", help="comma-separated axes (default: from the contract, then discovered)")

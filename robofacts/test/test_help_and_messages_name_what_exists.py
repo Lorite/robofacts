@@ -9,11 +9,17 @@ RUNBOOK.md that the copy did not have. A NO-GO on a [HARD] item recommended the 
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from robofacts import cli, preflight_gate as pg, scaffold, trial_index as ti
 from test_process_backend import use_project, write_project
+
+PACKAGE = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("command", ["gate", "index", "analyze", "plan", "run", "check",
@@ -23,6 +29,39 @@ def test_the_usage_of_a_command_names_the_command(command, capsys):
         cli.main([command, "--help"])
     assert info.value.code == 0
     assert capsys.readouterr().out.startswith(f"usage: trials {command} ")
+
+
+# `trials tool` prints its own usage line without argparse.
+PARSER_COMMANDS = sorted(name for name in cli.COMMANDS if name != "tool")
+
+
+@pytest.mark.parametrize("command", PARSER_COMMANDS)
+def test_every_command_parser_names_itself(command, capsys, monkeypatch):
+    """Each command's parser sets prog="trials <command>" itself (2026-12-21).
+
+    Python 3.14 argparse ignores sys.argv[0] under `python -m` and printed "usage: python3.14 -m
+    robofacts.cli" for plan, run, index, gate and analyze. The handler is called here without
+    cli.main, so its rewrite of sys.argv[0] cannot hide a missing prog on any Python version.
+    """
+    monkeypatch.setattr(sys, "argv", ["not-the-trials-command"])
+    handler = cli.COMMANDS[command][0]
+    try:
+        code = handler(["--help"])
+    except SystemExit as exc:
+        code = exc.code
+    assert code in (0, None)
+    first = capsys.readouterr().out.splitlines()[0]
+    assert first == f"usage: trials {command}" or first.startswith(f"usage: trials {command} "), first
+
+
+@pytest.mark.parametrize("command", ["plan", "run", "index", "gate", "analyze"])
+def test_python_m_prints_the_trials_name(command):
+    """The way the defect showed: `python -m robofacts.cli <command> --help` in its own process."""
+    out = subprocess.run([sys.executable, "-m", "robofacts.cli", command, "--help"], cwd=PACKAGE,
+                         env={**os.environ, "PYTHONPATH": str(PACKAGE)}, capture_output=True,
+                         text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.startswith(f"usage: trials {command} "), out.stdout.splitlines()[:1]
 
 
 def test_the_help_names_the_folders_of_both_backends(capsys):

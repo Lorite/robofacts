@@ -377,7 +377,7 @@ def render(plan: Plan, limit: int = 40) -> str:
 # CLI
 # --------------------------------------------------------------------------- #
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials plan", description=__doc__.splitlines()[0])
     ap.add_argument("campaign", type=Path, help="campaign YAML")
     roots.add_root_arguments(ap)
     ap.add_argument("--set", action="append", default=[], metavar="name=a[,b]",

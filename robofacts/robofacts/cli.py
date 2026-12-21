@@ -300,9 +300,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"trials: unknown command {name!r}\n\n{_usage()}", file=sys.stderr)
         return 2
     from . import backend
-    # argparse names a parser without its own prog after sys.argv[0], so `trials index
-    # --help` would print "usage: trials [-h] ..." without the command. The modules
-    # keep their own name when they run alone (a shim, python -m).
+    # Every core command's parser sets prog="trials <command>" itself, because Python 3.14
+    # argparse ignores sys.argv[0] under `python -m` and prints "python3 -m robofacts.cli"
+    # (test_every_command_parser_names_itself). This rewrite stays for a backend's command
+    # whose parser has no prog: on the `trials` script argparse still reads sys.argv[0].
     saved = list(sys.argv)
     sys.argv[:1] = [f"trials {name}"]
     try:

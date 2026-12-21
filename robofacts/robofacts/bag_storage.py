@@ -347,7 +347,7 @@ def main(argv=None) -> int:
     """Print what this host has declared, which is the first thing to check."""
     import argparse
 
-    ap = argparse.ArgumentParser(description="Report the declared bag storage for a host")
+    ap = argparse.ArgumentParser(prog="trials storage", description="Report the declared bag storage for a host")
     ap.add_argument("--host-level", help="report for this level instead of this machine")
     roots.add_root_arguments(ap)
     args = ap.parse_args(argv)

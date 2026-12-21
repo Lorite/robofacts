@@ -53,3 +53,14 @@ def test_lint_passes_pytest_flags_through(argv):
     assert "lint.py" in out.stdout  # the collected cases, as "lint.py: 18" with -q twice or as ids with -q once
 
 
+
+
+@pytest.mark.parametrize("command", ["explore", "slim", "profiles"])
+def test_the_backend_commands_name_themselves(command):
+    """The ROS 2 backend's own commands set prog="trials <command>" too (2026-12-21).
+
+    Python 3.14 argparse ignores sys.argv[0] under `python -m`, so without a prog the usage
+    line of `python -m robofacts.cli slim --help` named "python3 -m robofacts.cli"."""
+    out = run_cli(command, "--help")
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.startswith(f"usage: trials {command} "), out.stdout.splitlines()[:1]

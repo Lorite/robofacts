@@ -1118,7 +1118,7 @@ def contract_refusal(campaign: Campaign,
 # CLI
 # --------------------------------------------------------------------------- #
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials check", description=__doc__.splitlines()[0])
     ap.add_argument("campaign", nargs="?", type=Path, help="path to a campaign YAML")
     roots.add_root_arguments(ap)
     ap.add_argument("--factors", metavar="EXPERIMENT",

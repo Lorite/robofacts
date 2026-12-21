@@ -254,7 +254,7 @@ def audit(experiments_root: Path, experiment: Optional[str] = None) -> Dict[str,
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials metadata", description=__doc__.splitlines()[0])
     roots.add_root_arguments(ap)
     ap.add_argument("--experiment", help="restrict to one experiment")
     ap.add_argument("--show-schema", action="store_true", help="print the merged contract and exit")

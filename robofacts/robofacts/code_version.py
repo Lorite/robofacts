@@ -377,7 +377,7 @@ def summary(version: Dict[str, Any]) -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials version", description=__doc__.splitlines()[0])
     ap.add_argument("--workspace", type=Path, default=None,
                     help="the checkout to describe (default: the project root)")
     ap.add_argument("--json", action="store_true", help="print the metadata dict")

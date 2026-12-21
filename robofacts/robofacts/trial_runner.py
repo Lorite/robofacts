@@ -3194,7 +3194,7 @@ def _voice_preflight(campaign: "cs.Campaign", config: RunnerConfig, *, execute: 
 # --------------------------------------------------------------------------- #
 def build_parser() -> argparse.ArgumentParser:
     """The arguments of ``trials run``."""
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials run", description=__doc__.splitlines()[0])
     ap.add_argument("campaign", type=Path)
     roots.add_root_arguments(ap)
     ap.add_argument("--set", action="append", default=[], metavar="name=a[,b]")

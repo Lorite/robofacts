@@ -243,7 +243,7 @@ def parse_where(pairs: Optional[List[str]]) -> Dict[str, str]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials analyze", description=__doc__.splitlines()[0])
     ap.add_argument("experiment")
     ap.add_argument("analysis", nargs="?", help="which declared analysis to run")
     roots.add_root_arguments(ap)

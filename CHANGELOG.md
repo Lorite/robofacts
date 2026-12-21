@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 (unreleased)
 
+- Every command names itself in its usage line on every Python (2026-12-21). On Python 3.14.4, `python3 -m robofacts.cli plan --help` printed `usage: python3.14 -m robofacts.cli` instead of `usage: trials plan`, and so did `run`, `index`, `gate`, `analyze`, `check`, `metadata`, `storage`, `version` and the ROS 2 package's `slim`. argparse there ignores a rewritten `sys.argv[0]` under `python -m`, and the parsers of these commands had no `prog`. Python 3.14.11, which the CI image runs, honors the rewrite again, so CI did not show it. Every command's parser now sets `prog="trials <command>"` itself. `test_every_command_parser_names_itself` calls each handler without the rewrite, so a parser without `prog` fails on every Python version.
 - The gate checks compute numbers in the C locale (2026-12-16). Under a locale with a decimal comma (for example `LC_NUMERIC=en_DK.UTF-8`) `awk` and `printf` in the check scripts wrote 1.25 as `1,250` and read it back as 1, so a check could misjudge a rate, a value or a threshold, and a JSON line it printed was invalid. The core helper file `preflight/lib/common.sh`, which every check sources, now sets `LC_NUMERIC=C`. Nine tests of the ROS 2 package (`topic_rate`, `topic_value`) failed on such a host and pass now.
 
 ## 0.1.4 (2026-12-10)

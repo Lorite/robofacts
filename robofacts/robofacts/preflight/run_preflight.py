@@ -555,7 +555,7 @@ def parse_vars(pairs: Optional[List[str]]) -> Dict[str, str]:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run an experiment's pre-flight checks.")
+    parser = argparse.ArgumentParser(prog="trials gate", description="Run an experiment's pre-flight checks.")
     parser.add_argument("--checklist", required=True, type=Path, help="path to config/preflight_checklist.json")
     parser.add_argument("--var", action="append", metavar="NAME=VALUE",
                         help="fill ${NAME} placeholders in check arguments (repeatable)")

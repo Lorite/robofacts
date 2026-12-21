@@ -315,7 +315,7 @@ def _print_table(results: List[dict]) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="trials slim", description=__doc__.splitlines()[0])
     roots.add_root_arguments(ap)
     ap.add_argument("--experiment", help="restrict to one experiment directory name")
     ap.add_argument("--bag", type=Path, help="archive exactly this bag directory")
