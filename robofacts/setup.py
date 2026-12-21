@@ -39,7 +39,11 @@ setup(
             *files_under("skeleton"),
         ],
     },
-    include_package_data=True,
+    # False: package_data above lists every file, and the manifest adds nothing for the wheel.
+    # With True, setuptools also read the manifest and warned, once per data folder, that
+    # Python could import that folder (robofacts.preflight.checks, robofacts.tools, ...)
+    # although it is not in `packages` (11 warnings with setuptools 84, 2026-12-21).
+    include_package_data=False,
     # pytest: the linter's rules are pytest tests (robofacts/lint.py), and trials lint and
     # trials validate run them. Without it a plain pip install fails at the first lint.
     install_requires=["pyyaml", "pytest"],

@@ -32,7 +32,9 @@ setup(
             *files_under("skeleton"),
         ],
     },
-    include_package_data=True,
+    # False: package_data above lists every file (see the core package's setup.py, whose
+    # setuptools warnings of 2026-12-21 this setting removes here too).
+    include_package_data=False,
     data_files=[
         ("share/ament_index/resource_index/packages", [f"resource/{package_name}"]),
         (f"share/{package_name}", ["package.xml"]),
