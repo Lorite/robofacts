@@ -242,6 +242,11 @@ def test_the_trial_of_a_runner_killed_during_the_action_is_put_on_record(project
     assert [(r["trial_label"], r["status"], r["metadata_written"]) for r in rows] == \
         [(trial.bag_dir.name, "interrupted", True)]
     assert rows[0]["campaign"] == "rates" and rows[0]["abort_reason"] == tr.KILLED_REASON
+    # The kill is the step that ended the attempt in its failure report (0.1.5).
+    assert rows[0]["trace"][-1] == {"step": "runner killed", "kind": "interrupt", "ok": False,
+                                    "note": tr.KILLED_REASON}
+    report = (project / "plant" / "runs" / f"{trial.bag_dir.name}.failure.md").read_text(encoding="utf-8")
+    assert "**runner killed** (interrupt)." in report and "at t = None" not in report
     assert not run_marker.marker_path(project).exists()
 
 

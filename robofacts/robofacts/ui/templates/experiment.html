@@ -69,7 +69,7 @@
   <td>{% for v in r.videos[:1] %}<a href="{{ url_for('files', experiment=experiment, rel=v|relpath(experiment)) }}">🎬 video</a>{% else %}<span class="muted">—</span>{% endfor %}</td>
   <td>{% for a in r.analyses %}<a class="chip" href="{{ url_for('files', experiment=experiment, rel=a.path|relpath(experiment) ~ '/') }}">{{ a.analysis }}</a>{% else %}<span class="muted">—</span>{% endfor %}</td>
   <td>{{ gate_badge(r.gate) }}</td>
-  <td class="actions">{% if r.run_log %}<a href="{{ url_for('files', experiment=experiment, rel=r.run_log|relpath(experiment)) }}">log</a>{% endif %}{% if r.metadata_path %}<a href="{{ url_for('files', experiment=experiment, rel=r.metadata_path|relpath(experiment)) }}">metadata</a>{% endif %}</td>
+  <td class="actions">{% if r.failure_report %}<a href="{{ url_for('files', experiment=experiment, rel=r.failure_report|relpath(experiment)) }}" title="the step that ended this attempt, its trace and its evidence">failure report</a>{% endif %}{% if r.run_log %}<a href="{{ url_for('files', experiment=experiment, rel=r.run_log|relpath(experiment)) }}">log</a>{% endif %}{% if r.metadata_path %}<a href="{{ url_for('files', experiment=experiment, rel=r.metadata_path|relpath(experiment)) }}">metadata</a>{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div>

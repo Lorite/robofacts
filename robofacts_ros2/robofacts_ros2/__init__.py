@@ -113,4 +113,7 @@ BACKEND = Backend(
     package="robofacts_ros2",
     build_workspaces=(".", "ros2_ws"), workspaces_setting="colcon_workspaces",
     record_dirs=dict(BAG_DIRS),
+    # ros2 launch prints this when a node of the launch exits with an error, and keeps the
+    # other nodes running.
+    death_patterns=(r"\[ERROR\] \[[^\]]+\]: process has died",),
 )

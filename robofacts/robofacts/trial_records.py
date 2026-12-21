@@ -123,6 +123,9 @@ class TrialRecord:
     slim_dir: Optional[Path] = None         # the slim copy, when one exists
     metadata_path: Optional[Path] = None
     run_log: Optional[Path] = None
+    #: runs/<name>.failure.md, the runner's report of an attempt that did not run:
+    #: the step that ended it first, then the step trace and the evidence.
+    failure_report: Optional[Path] = None
     gate: Optional[Dict[str, Any]] = None   # {verdict, mode, failed, n_checks, overridden}
     analyses: List[Dict[str, Any]] = field(default_factory=list)
     videos: List[Path] = field(default_factory=list)
@@ -184,7 +187,8 @@ class TrialRecord:
             "values": dict(self.values), "repetition": self.repetition,
             "bag_dir": rel(self.bag_dir), "slim_dir": rel(self.slim_dir),
             "slim_name": self.slim_name, "metadata": rel(self.metadata_path),
-            "run_log": rel(self.run_log), "gate": self.gate,
+            "run_log": rel(self.run_log), "failure_report": rel(self.failure_report),
+            "gate": self.gate,
             "analyses": [{**a, "path": rel(a["path"]), "folder": rel(a["folder"]),
                           "videos": [rel(v) for v in a.get("videos", [])]}
                          for a in self.analyses],
@@ -698,6 +702,8 @@ def load_records(experiments_root: Optional[Path] = None, experiment: str = "", 
     camera = tm.load_camera_or_none(exp_dir)
     plots_first = tm.load_card_first(exp_dir) == "plots"
     for record in records:
+        report = exp_dir / "runs" / f"{record.name}.failure.md"
+        record.failure_report = report if _lookup(report, S_ISREG)[0] else None
         try:
             record.stills, record.camera_video, info = tm.cached(exp_dir, record.name)
         except OSError:      # a name the file system cannot look up: no pictures, no crash
@@ -918,6 +924,8 @@ def render(records: List[TrialRecord], factors: Optional[List[str]] = None) -> s
         lines.append("  ".join(bits))
         if r.reason and r.status != "usable":
             lines.append(f"      why: {r.reason.splitlines()[0][:160]}")
+        if r.failure_report is not None:
+            lines.append(f"      failure report: runs/{r.failure_report.name}")
         for entry in r.corrections:
             lines.append(f"      corrected: {td.describe_correction(entry)[:160]}")
     lines.append(summary_line(records))

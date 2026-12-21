@@ -93,7 +93,7 @@ trials records demo_log_recorder
 4 record(s): 2 usable, 1 unverified, 1 excluded (1 aborted)
 ```
 
-`trials records` lists every trial of an experiment, newest first, with its class and the reason why it does not count. It joins what lies in several places: the recording and its metadata, the campaign that ran it, the gate verdict, the run log, the analyses that used it, and a person's decisions. It also lists attempts that left no trial: a **blocked** attempt (the gate said NO-GO), a **failed** one, or an **interrupted** one.
+`trials records` lists every trial of an experiment, newest first, with its class and the reason why it does not count. It joins what lies in several places: the recording and its metadata, the campaign that ran it, the gate verdict, the run log, the analyses that used it, and a person's decisions. It also lists attempts that left no trial: a **blocked** attempt (the gate said NO-GO), a **failed** one, or an **interrupted** one. Below an attempt with a failure report, a line `failure report: runs/<trial>.failure.md` names it.
 
 Filters:
 

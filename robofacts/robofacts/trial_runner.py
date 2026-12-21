@@ -150,6 +150,11 @@ class RunnerError(Exception):
     """The runner configuration is unusable."""
 
 
+class SetupStepFailed(RunnerError):
+    """A required setup step failed. Its own step trace record holds the evidence, so the
+    runner adds no second "execution error" record for it."""
+
+
 # --------------------------------------------------------------------------- #
 # Configuration
 # --------------------------------------------------------------------------- #
@@ -1310,7 +1315,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     rather than leaving an orphaned recorder holding the file.
     """
     marks: Dict[str, Any] = _ctx.setdefault("marks", {})
-    _t_start = time.monotonic()
+    _t_start = _ctx["t_start"] = time.monotonic()
 
     def mark(stage: str) -> None:
         """Seconds since the attempt began, per stage, for the attempt ledger."""
@@ -1389,9 +1394,11 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
               f"{len(operator_steps)} operator step(s)")
     if operator_steps and not dry_run:
         confirm = confirm_steps if confirm_steps is not None else confirm_operator_steps_tty
+        _t_steps = time.monotonic()
         if not confirm(trial, operator_steps):
-            return TrialResult(trial, None, "blocked",
-                               "operator steps not confirmed — nothing was launched", [])
+            refusal = "operator steps not confirmed — nothing was launched"
+            trace_step("operator steps", "operator", ok=False, since=_t_steps, note=refusal)
+            return TrialResult(trial, None, "blocked", refusal, [])
 
     # Continuous-session mode: when the caller carries a session dict and a
     # stack is already running in it, REUSE that stack instead of killing and
@@ -1691,7 +1698,7 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                      output=getattr(completed, "stdout", "") or "", blocking=required,
                      note="" if rc == 0 or required else "optional, the trial continued")
                 if rc != 0 and required:
-                    raise RunnerError(f"setup step {name!r} failed (rc={rc})")
+                    raise SetupStepFailed(f"setup step {name!r} failed (rc={rc})")
                 if rc != 0:
                     detail = f"{detail} | optional setup {name} rc={rc}".strip(" |")
 
@@ -1831,11 +1838,12 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         if pause_before_action and not dry_run:
             nd = ", ".join(f"{k}={v}" for k, v in sorted(trial.values.items())
                            if k in (trial.non_defaults or [])) or "all defaults"
+            _t_pose = time.monotonic()
             if confirm_pose is not None:
                 if not confirm_pose(trial):
-                    return TrialResult(trial, None, "blocked",
-                                       "not confirmed at the pose pause — "
-                                       "nothing was recorded or flown", commands)
+                    refusal = "not confirmed at the pose pause — nothing was recorded or flown"
+                    trace_step("pose pause", "operator", ok=False, since=_t_pose, note=refusal)
+                    return TrialResult(trial, None, "blocked", refusal, commands)
             elif sys.stdin.isatty():
                 # A bare Enter is not enough on hardware: a terminal pane may be shared between
                 # the operator and an agent driving it over tmux, so an Enter can come from
@@ -1865,9 +1873,11 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                             break
                         print(_c("33;1", "[runner] type go to start, or no to abort"))
                     if answer not in HARDWARE_GO_WORDS:
-                        return TrialResult(trial, None, "blocked",
-                                           "not confirmed at the pose pause (no 'go' typed) — "
-                                           "nothing was recorded or flown", commands)
+                        refusal = ("not confirmed at the pose pause (no 'go' typed) — "
+                                   "nothing was recorded or flown")
+                        trace_step("pose pause", "operator", ok=False, since=_t_pose,
+                                   note=refusal)
+                        return TrialResult(trial, None, "blocked", refusal, commands)
             else:
                 # No terminal and no other surface: the pause is skipped, and the
                 # run log says so. `trials run` refuses this for a hardware trial unless
@@ -1975,13 +1985,18 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
                 print(f"[runner] {detail}")
     except Exception as exc:  # noqa: BLE001
         detail = f"execution error: {exc}"
-        trace_step("execution error", "error", ok=False, output=str(exc),
-             note=type(exc).__name__)
+        if not isinstance(exc, SetupStepFailed):   # the setup step's own record says it
+            trace_step("execution error", "error", ok=False, output=str(exc),
+                       note=type(exc).__name__)
     except BaseException as exc:  # an interrupt: the finally below still tears down
         leaving = exc
+        # When it came, for the step trace (_finalize_interrupted): the teardown follows.
+        _ctx["interrupted_at"] = time.monotonic()
         raise
     finally:
         with interrupts_held("the recorder and the stack stop") as held:
+            # The line that ends "while the trial ran" in the run log (stack_deaths).
+            print(TEARDOWN_STARTED)
             timeline = _ctx.pop("voice_timeline", None)
             if timeline is not None:
                 cue_results = timeline.stop()
@@ -2039,6 +2054,15 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
     # For a run after a hard kill from here on (recover_killed_trial): the recorder and the
     # stack have stopped.
     run_marker.note(marker_root, trial_stage="after teardown")
+
+    if detail.startswith("execution error") and "record" not in procs:
+        # The trial failed before its recorder started (a required setup step, an error
+        # before the recording): nothing was recorded, so there is no recording to check
+        # and no metadata to write. Before 0.1.5 the bag check ran anyway and added a second
+        # failure ("the recorder left no data") to the failure report, and with the record
+        # step disabled the trial was even called "ran".
+        print(f"[runner] TRIAL FAILED - {detail}")
+        return TrialResult(trial, None, "failed", detail, commands)
 
     if not steps["record"]:
         # No recorder was asked for, so no bag and NO metadata: an unrecorded
@@ -2271,6 +2295,51 @@ ATTEMPT_LEDGER_NAME = "attempts.jsonl"
 
 #: Output lines a failing step keeps in the step trace.
 TRACE_TAIL_LINES = 12
+#: The run-log line the runner prints when the teardown starts.
+TEARDOWN_STARTED = "[runner] teardown started: the recorder first, then the stack"
+#: Lines of stack deaths a ledger line and a failure report keep.
+STACK_DEATH_LINES = 5
+
+
+def stack_deaths(run_log: Path, patterns: Iterable[str],
+                 limit: int = STACK_DEATH_LINES) -> Optional[Dict[str, Any]]:
+    """The lines of the run log, before the teardown started, that say a process of the stack
+    died (the backend's ``death_patterns``): ``{"count", "lines"}`` with the first ``limit``
+    lines, or None when there are none, no pattern or no run log. A death in the teardown is
+    the stop itself and is left out. Never raises."""
+    try:
+        compiled = [_re.compile(p) for p in patterns or ()]
+    except _re.error:
+        return None
+    if not compiled:
+        return None
+    count, lines = 0, []
+    try:
+        with Path(run_log).open(encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if TEARDOWN_STARTED in line:
+                    break
+                if any(p.search(line) for p in compiled):
+                    count += 1
+                    if len(lines) < limit:
+                        lines.append(_ANSI_RE.sub("", line.rstrip())[:300])
+    except OSError:
+        return None
+    return {"count": count, "lines": lines} if count else None
+
+
+def _note_stack_deaths(ctx: Dict[str, Any], config: "RunnerConfig", runs_dir: Path) -> None:
+    """Put the stack deaths of an attempt's run log into its context, for the ledger."""
+    label = ctx.get("label")
+    if not label:
+        return
+    try:
+        patterns = config.backend().death_patterns
+    except Exception:  # noqa: BLE001 - an unknown backend lists none
+        return
+    deaths = stack_deaths(Path(runs_dir) / f"{label}.log", patterns)
+    if deaths:
+        ctx["stack_deaths"] = deaths
 
 
 def _gate_note(gate: Optional[Dict[str, Any]]) -> str:
@@ -2285,7 +2354,7 @@ def _gate_note(gate: Optional[Dict[str, Any]]) -> str:
     return note
 
 
-def failure_report(record: Dict[str, Any]) -> Optional[str]:
+def failure_report(record: Dict[str, Any], *, run_log_written: Optional[bool] = None) -> Optional[str]:
     """The failure report of one attempt, as markdown, or None for a trial that ran.
 
     Written for whoever debugs the attempt next, a person or a coding agent: the
@@ -2293,6 +2362,7 @@ def failure_report(record: Dict[str, Any]) -> Optional[str]:
     the evidence is. It ends with empty findings headings in the shape of
     ASPIRE's findings file (Lu et al. 2026), so a diagnosis is written down next
     to the attempt it explains. Pure, so tests can assert its content.
+    ``run_log_written`` False says that the attempt ended before its run log was opened.
     """
     status = record.get("status")
     if status == "ran" and not record.get("aborted"):
@@ -2320,15 +2390,21 @@ def failure_report(record: Dict[str, Any]) -> Optional[str]:
         lines.append("No step in the trace failed. The runner's detail says:")
         lines += ["", "```text", (record.get("detail") or "(no detail)").strip(), "```"]
     else:
-        where = f"at t = {first.get('t_s')} s"
+        # A step without a time (a killed runner's) says none.
+        where = f", at t = {first['t_s']} s" if first.get("t_s") is not None else ""
         if "duration_s" in first:
             where += f", after {first['duration_s']} s"
-        lines.append(f"**{first.get('step')}** ({first.get('kind')}), {where}"
+        lines.append(f"**{first.get('step')}** ({first.get('kind')}){where}"
                      + (f", rc = {first['rc']}" if "rc" in first else "") + ".")
         if first.get("note"):
             lines += ["", first["note"]]
         if first.get("output_tail"):
             lines += ["", "```text", *first["output_tail"], "```"]
+    deaths = record.get("stack_deaths")
+    if isinstance(deaths, dict) and deaths.get("lines"):
+        lines += ["", f"While the trial ran, the run log shows {deaths.get('count')} process(es) "
+                      f"of the stack that died. A step that failed after a death may show only its "
+                      f"effect. The first:", "", "```text", *deaths["lines"], "```"]
     others = [s for s in failing if s is not first]
     if others:
         lines += ["", "Other failing steps:"]
@@ -2344,11 +2420,17 @@ def failure_report(record: Dict[str, Any]) -> Optional[str]:
         for s in trace:
             result = "ok" if s.get("ok") else ("failed, did not block"
                                                if s.get("blocking") is False else "FAILED")
-            lines.append(f"| {s.get('t_s')} | {s.get('step')} | {s.get('kind')} | "
+            lines.append(f"| {s.get('t_s', '')} | {s.get('step')} | {s.get('kind')} | "
                          f"{s.get('rc', '')} | {result} |")
     bag = record.get("bag_dir")
+    if not record.get("trial_label"):
+        run_log = "none, the attempt ended before it had a label, which names the run log"
+    elif run_log_written is False:
+        run_log = f"none, the attempt ended before `runs/{label}.log` was opened"
+    else:
+        run_log = f"`runs/{label}.log`"
     lines += ["", "## Evidence", "",
-              f"- Run log: `runs/{label}.log`",
+              f"- Run log: {run_log}",
               f"- Ledger line: `runs/{ATTEMPT_LEDGER_NAME}`, ts_start {record.get('ts_start')}"]
     if bag:
         try:
@@ -2374,10 +2456,12 @@ def failure_report(record: Dict[str, Any]) -> Optional[str]:
 def write_failure_report(record: Dict[str, Any], runs_dir: Path) -> Optional[Path]:
     """Write ``runs/<label>.failure.md`` for an attempt that did not run. Never raises."""
     try:
-        text = failure_report(record)
+        named = record.get("trial_label")
+        text = failure_report(record, run_log_written=(
+            (Path(runs_dir) / f"{named}.log").is_file() if named else None))
         if text is None:
             return None
-        label = record.get("trial_label") or f"attempt_{record.get('ts_start', '')}"
+        label = named or f"attempt_{record.get('ts_start', '')}"
         path = Path(runs_dir) / f"{label}.failure.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
@@ -2532,6 +2616,10 @@ def recover_killed_trial(record: Dict[str, Any]) -> Optional[Path]:
                    session=record.get("session"), metadata_written=meta is not None,
                    aborted=(meta or {}).get("aborted"), abort_reason=(meta or {}).get("abort_reason"),
                    detail=reason, _recovered=recovered)
+        # The kill is the step that ended the attempt, for the failure report (no time: the
+        # runner that knew it is gone).
+        row["trace"] = [*(row.get("trace") or []),
+                        {"step": "runner killed", "kind": "interrupt", "ok": False, "note": reason}]
         runs_dir.mkdir(parents=True, exist_ok=True)
         with ledger.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, default=str) + "\n")
@@ -2637,6 +2725,8 @@ def _run_trial_logged(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config
     # A dry run writes nothing, including a dry run REFUSED before its preview.
     if result.status == "dry-run" or not ledger or kwargs.get("dry_run", True):
         return result
+    if result.status != "ran" or result.detail:
+        _note_stack_deaths(ctx, config, bags_dir.parent / "runs")
     record = attempt_record(trial, factors, config, result, ctx, started=started,
                             campaign_name=campaign_name, session_id=session_id,
                             scratch=kwargs.get("scratch_label") is not None)
@@ -2724,6 +2814,17 @@ def _finalize_interrupted(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
                                                                       f"stopped by {signal_name}")
         reason = reason or (f"{by} after stage {last!r}: "
                             f"the trial did not finish, so it cannot count as coverage")
+        # The interrupt (or the error that escaped the trial) is the step that ended the
+        # attempt: in the trace, so the failure report names it as the first failing step.
+        # Before 0.1.5 the report said "No step in the trace failed" for every interrupt.
+        t0 = ctx.get("t_start")
+        when = ctx.get("interrupted_at") or time.monotonic()
+        step = {"step": f"interrupted ({signal_name})" if status == "interrupted" else "execution error",
+                "kind": "interrupt" if status == "interrupted" else "error", "ok": False,
+                "note": reason[:500]}
+        if t0 is not None:
+            step["t_s"] = round(when - t0, 2)
+        ctx.setdefault("trace", []).append(step)
         written = None
         if bag_dir is not None and Path(bag_dir).is_dir() \
                 and config.backend().recorder.holds_data(Path(bag_dir)) \
@@ -2745,6 +2846,7 @@ def _finalize_interrupted(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
             ctx["metadata"] = {"aborted": True, "abort_reason": reason}
             print(f"[runner] INTERRUPTED - {path} written as aborted: {reason}")
         result = TrialResult(trial, Path(bag_dir) if bag_dir else None, status, reason, [])
+        _note_stack_deaths(ctx, config, bags_dir.parent / "runs")
         record = attempt_record(trial, factors, config, result, ctx, started=started,
                                 campaign_name=campaign_name, session_id=session_id,
                                 scratch=scratch)
@@ -2803,6 +2905,9 @@ def attempt_record(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
         # What ran, how long, how it ended, and a failing step's output tail.
         # The failure report is written from this.
         "trace": list(ctx.get("trace") or []),
+        # Run-log lines that say a process of the stack died while the trial ran
+        # (Backend.death_patterns): {"count", "lines"}, or None.
+        "stack_deaths": ctx.get("stack_deaths"),
         "action_window": window,
         # What the voice daemon was asked to say, and when. "sent" means
         # a datagram left the runner, not that anyone heard it.

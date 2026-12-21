@@ -175,6 +175,11 @@ class Backend:
     workspaces_setting: str = ""
     #: The folder names of an experiment, by role (see RECORDING_DIRS).
     record_dirs: Dict[str, str] = field(default_factory=lambda: dict(RECORDING_DIRS))
+    #: Regular expressions for a run-log line that says a process of the stack died (a
+    #: launcher's own message). The failure report lists the lines from before the teardown,
+    #: because a step that failed after such a death often shows only its effect. Empty: the
+    #: backend's stack prints no such line.
+    death_patterns: Tuple[str, ...] = ()
 
     def feature(self, name: str) -> Optional[ModuleType]:
         """The module of an optional feature, or None when this backend does not offer it."""

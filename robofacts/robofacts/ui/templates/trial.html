@@ -109,6 +109,7 @@
 <h2>Files</h2>
 {% set links = [] %}
 {% if r.metadata_path %}{% set _ = links.append((url_for('files', experiment=experiment, rel=r.metadata_path|relpath(experiment)), 'trial_metadata.json')) %}{% endif %}
+{% if r.failure_report %}{% set _ = links.append((url_for('files', experiment=experiment, rel=r.failure_report|relpath(experiment)), 'failure report')) %}{% endif %}
 {% if r.run_log %}{% set _ = links.append((url_for('files', experiment=experiment, rel=r.run_log|relpath(experiment)), 'run log')) %}{% endif %}
 {% if r.bag_dir %}{% set _ = links.append((url_for('files', experiment=experiment, rel=(r.bag_dir|relpath(experiment)) ~ '/'), 'bag directory')) %}{% endif %}
 {% if r.slim_dir %}{% set _ = links.append((url_for('files', experiment=experiment, rel=(r.slim_dir|relpath(experiment)) ~ '/'), 'slim directory')) %}{% endif %}
