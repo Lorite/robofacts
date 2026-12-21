@@ -1101,6 +1101,9 @@ class TrialResult:
     commands: List[List[str]] = field(default_factory=list)
     #: The attempt ledger line this result produced (None for a dry run).
     ledger: Optional[Dict[str, Any]] = None
+    #: The contract problems the runner wrote into trial_metadata.json ([] for none), or None
+    #: when it wrote no metadata. Carried here because a remote trial's file is on the rig.
+    contract_problems: Optional[List[str]] = None
 
     @property
     def recording_dir(self) -> Optional[Path]:
@@ -1149,10 +1152,17 @@ def tally(statuses: Iterable[str], unverified: int = 0) -> Dict[str, Any]:
 
 def contract_problems(result: "TrialResult") -> List[str]:
     """The contract problems (``_schema_problems``) that a trial which ran wrote into its
-    ``trial_metadata.json``: the index calls such a trial unverified. Empty when there are
-    none, and when the file is not on this machine (a trial recorded on another host)."""
+    ``trial_metadata.json``: the index calls such a trial unverified. Empty when there are none.
+
+    The runner carries them on the result (TrialResult.contract_problems), so a trial recorded
+    on another host is counted too (before 0.1.5 only the local file was read, and a remote
+    trial with contract problems was called OK). A result without them, made by other code,
+    falls back to the file on this machine."""
     if result.status != "ran" or result.bag_dir is None:
         return []
+    known = getattr(result, "contract_problems", None)
+    if known is not None:
+        return [str(p) for p in known]
     try:
         metadata = json.loads((Path(result.bag_dir) / "trial_metadata.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -2245,7 +2255,8 @@ def _run_trial(trial: cs.TrialSpec, factors: Dict[str, cs.Factor], config: Runne
         print(f"[runner] work after the trial skipped ({exc})")
 
     status = "failed" if (action_failed or detail.startswith("execution error")) else "ran"
-    return TrialResult(trial, bag_dir, status, detail, commands)
+    return TrialResult(trial, bag_dir, status, detail, commands,
+                       contract_problems=[str(p) for p in metadata.get("_schema_problems") or []])
 
 
 from .remote_exec_utils import package_module_command  # noqa: E402,F401  (re-exported)
@@ -2775,6 +2786,9 @@ def attempt_record(trial: cs.TrialSpec, factors: Dict[str, cs.Factor],
         "host": trial.host(factors),
         "status": result.status,
         "metadata_written": meta is not None,
+        # The contract problems written into trial_metadata.json ([] for none, None without
+        # metadata): such a trial is recorded but unverified, and never counts.
+        "contract_problems": result.contract_problems,
         "aborted": (meta or {}).get("aborted"),
         "abort_reason": (meta or {}).get("abort_reason"),
         "detail": (result.detail or "")[:2000],

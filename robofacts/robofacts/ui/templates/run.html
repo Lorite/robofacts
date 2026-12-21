@@ -166,7 +166,7 @@ async function poll() {
   const tallyEl = document.getElementById('tally');
   if (d.executed && ['finished', 'aborted', 'error'].includes(d.state)) {
     tallyEl.textContent = d.tally.line;
-    tallyEl.className = d.tally.bad ? 'bad' : 'ok';
+    tallyEl.className = d.tally.bad ? 'bad' : (d.tally.unverified ? 'warn' : 'ok');
   }
   if (d.results.length) {
     document.getElementById('results').innerHTML = d.results.map(t => {
@@ -180,7 +180,13 @@ async function poll() {
         : `<p class="small muted">would record <code>${esc(t.bag)}</code></p>`);
       // The reason a trial did not run is the most important thing here: first, in full.
       const detail = t.detail ? `<pre class="${t.status === 'dry-run' ? 'muted' : 'bad'}">${esc(t.detail)}</pre>` : '';
-      return `<div class="panel"><h3 class="${cls}">${icons[t.status] || ''} ${esc(t.status)} <small>${meaning[t.status] || ''}</small></h3>`
+      // Ran, but the metadata breaks the contract: recorded, never counted (as `trials run` says).
+      const problems = (t.status === 'ran' && t.contract_problems) ? t.contract_problems : [];
+      const head = problems.length
+        ? `<h3 class="warn">${icons[t.status] || ''} ran, unverified <small>recorded, but it does not count as coverage, and the next run records it again</small></h3>`
+          + `<p class="small warn">${problems.length} contract problem(s) in trial_metadata.json, the first: ${esc(problems[0])}</p>`
+        : `<h3 class="${cls}">${icons[t.status] || ''} ${esc(t.status)} <small>${meaning[t.status] || ''}</small></h3>`;
+      return `<div class="panel">` + head
            + detail + `<p class="small">${esc(t.describe)}</p>`
            + bagline
            + `<details><summary class="small">commands</summary><pre>${t.commands.map(c => '$ ' + esc(c)).join('\n')}</pre></details></div>`;

@@ -211,6 +211,12 @@ class ActiveRun:
         # is to still have the first error after minutes of node output.
         del self.log[:-2000]
 
+    def tally(self) -> Dict[str, Any]:
+        """The closing count of `trials run` (trial_runner.tally), with the trials that ran but
+        are unverified counted apart."""
+        return tr.tally((r["status"] for r in self.results),
+                        unverified=sum(1 for r in self.results if r.get("contract_problems")))
+
     def to_dict(self) -> Dict[str, Any]:
         explore = dict(self.explore)
         if self.controls is not None:
@@ -225,7 +231,7 @@ class ActiveRun:
                 "kind": self.kind, "explore": explore,
                 # The CLI's closing count, same function, so the two surfaces
                 # can never tell a different story about how the batch went.
-                "tally": tr.tally(r["status"] for r in self.results),
+                "tally": self.tally(),
                 "log": list(self.log), "error": self.error}
 
 
@@ -399,6 +405,9 @@ class RunManager:
                 "bag": result.bag_dir.name if result.bag_dir else None,
                 "detail": result.detail,
                 "commands": [" ".join(c) for c in result.commands],
+                # A trial that ran with contract problems never counts: the run page calls it
+                # "ran, unverified", and the tally counts it apart, as `trials run` does.
+                "contract_problems": tr.contract_problems(result),
             })
 
         def wait_in_browser(kind: str, what: str, log_line: str) -> bool:
@@ -461,7 +470,7 @@ class RunManager:
                 # "dry-run" vs "EXECUTE" — a dry run logged as a finished "plan"
                 # reads like something flew (real confusion, first hardware day).
                 # Executed runs get the CLI's own closing tally, successes first.
-                count = (tr.tally(r["status"] for r in run.results)["line"]
+                count = (run.tally()["line"]
                          if executed else f"{len(run.results)} trial(s)")
                 journal.add("EXECUTE" if executed else "dry-run",
                             f"{experiment}/{campaign_name}: {count}, "

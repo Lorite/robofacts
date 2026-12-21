@@ -57,7 +57,7 @@ The project owns this file, so you can add fields that every experiment of the p
 
 ## When the contract is checked
 
-The runner writes `trial_metadata.json` once, after the verify steps, and checks it against the contract at that moment. A problem never destroys a finished trial: the runner prints a warning, writes the problems into the metadata under `_schema_problems`, and `trials run` reports the trial as recorded but unverified.
+The runner writes `trial_metadata.json` once, after the verify steps, and checks it against the contract at that moment. A problem never destroys a finished trial: the runner prints a warning, writes the problems into the metadata under `_schema_problems`, and `trials run` reports the trial as recorded but unverified. The web interface's run page does the same, and so does the attempt ledger (`contract_problems`), also for a trial whose metadata was written on another host.
 
 The [[coverage|coverage index]] checks every trial again when it reads it, against the contract as it is now. So a change of the contract also applies to the trials recorded before it. When you make a field required, every older trial without it becomes unverified, and the planner asks for those cells again. `trials metadata` audits every recorded trial against the current contract.
 
