@@ -52,6 +52,10 @@ stop_grace_s: 3
 verify_steps:
   - name: chatter_was_recorded
     command: "python3 experiments/{{name}}/scripts/verify_chatter.py {bag} --min-messages 3"
+  # A stream that matters also needs its rate checked during the whole trial, because the gate's
+  # topic_rate runs only before it, and a topic that stops halfway still has messages to count:
+  # - name: streams_kept_their_rate
+  #   command: "python3 -m robofacts_ros2.verify_topic_rate {bag} --topic /camera/image_raw min_hz=20 max_gap_ms=500"
 
 # Provenance probed on the host that ran the trial, after it, into the metadata
 # under `key` (the first line of stdout). Never fatal, never a factor.

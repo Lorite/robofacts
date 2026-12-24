@@ -40,9 +40,40 @@ After each trial, on the host that holds the bag, the backend:
 
 None of these steps can fail a trial that has happened.
 
+## Check the rate during the whole trial
+
+The gate check `topic_rate` measures a topic for some seconds before the trial. A camera that stops or pauses during the trial still passes it, and it also passes a verify step that only counts messages. The verify step `verify_topic_rate` reads the bag and judges each topic from the start to the end of the recording:
+
+```yaml
+verify_steps:
+  - name: streams_kept_their_rate
+    command: >-
+      python3 -m robofacts_ros2.verify_topic_rate {bag}
+      --topic /poses min_hz=85 max_gap_ms=200
+      --topic /camera/image_raw min_hz=20 max_gap_ms=500 required=false
+```
+
+| Limit | Meaning |
+| --- | --- |
+| `min_hz` | The rate stays at or above this value in every window of `--window-s` seconds (default 5), so a short dropout cannot hide in the mean of the bag. |
+| `max_hz` | The rate stays at or below this value in every such window. |
+| `max_gap_ms` | No pause is longer. The time before the first message and the time after the last one count as pauses, so a topic that stops halfway fails. |
+| `min_span_s` | The first and the last message are at least this far apart. |
+
+Each topic needs at least one limit. Two more keys change how it is judged: `required=false` skips a topic that the bag does not list, and `from_first=true` starts at the topic's first message, for a source that sends only when it is ready.
+
+- **Give a camera or a pose stream both `min_hz` and `max_gap_ms`.** A pause of 400 ms in a 50 Hz topic leaves 46 Hz in a window of 5 s, so only `max_gap_ms` finds it.
+- **Leave out topics that pause for a good reason,** for example a detector that publishes only while it sees its target.
+- **The first second of the recording is not judged,** because the recorder subscribes to its topics one after the other. `--skip-start-s` and `--skip-end-s` change what is left out.
+- **The recording ends at the last message of any topic.** When everything stops at the same moment, or when only one topic sends steadily, the bag looks like a shorter recording. The step prints a NOTE when nothing else was recorded near the topic's last message. Give `min_span_s` when you know the length of the trial, also from a factor: `min_span_s={hover_time}`.
+- **The times are receive times.** A gap says that no message arrived. It does not say whether the source paused or the message was lost on the way.
+
+`--summary-json` prints the numbers as one JSON line and always exits 0, for an entry of `metadata_probes` with `json: true`. When a limit was wrong, correct it and run `trials reverify` on the recorded trial.
+
 ## What it adds
 
 - **Gate checks.** 13 checks of ROS 2: `camera_frames`, `dds_socket_buffer`, `estop_reachable`, `gz_world_matches`, `mocap_stream`, `node_present`, `rigidbody_continuity`, `rigidbody_near`, `ros_clean_slate`, `ros_param_equals`, `rosout_report`, `topic_rate` and `topic_value`. See [[gate-checks]].
+- **A verify step.** `verify_topic_rate`, the rate and the pauses of recorded topics during the whole trial, see above.
 - **A fresh daemon before every gate.** A stale `ros2` daemon can report an empty graph on a healthy stack, so the backend restarts the daemon of your `ROS_DOMAIN_ID` before the machine checks. A daemon that hangs is killed. `trials gate --no-daemon-bounce` skips the restart.
 - **Robot adapters.** See [[robot-adapters]].
 - **Commands.** `trials explore` (see [[explore]]), `trials slim` (the slim copies), and a `trials profiles` that can also print or run the `ros2 bag record` command of a profile.

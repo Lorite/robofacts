@@ -6,6 +6,7 @@ This page collects lessons that cost time in real projects. Each one is a behavi
 
 - **A dry run creates nothing.** Without `--execute`, no recording directory and no metadata exist afterward. If you see a recording, it ran.
 - **An action can exit 0 without the trial having happened.** A script that starts and ends normally proves nothing about the robot or the recording. Every experiment declares at least one verify step in `runner.yaml` that reads the recording, or a written reason why it has none (lint rule L6).
+- **A topic can stop during the trial.** The gate checks run before the trial, and a count of messages passes when half of them are missing. On the ROS 2 backend, the verify step `verify_topic_rate` judges the rate and the pauses of a topic during the whole recording. See [[ros2-backend]].
 - **A trial that recorded nothing fails.** When the recorder leaves no data, the runner writes no `trial_metadata.json`, so an empty recording can never fill a cell of the coverage grid.
 - **The action has no terminal.** A local action leads its own process group and has no terminal, so it must not prompt. Use `sudo -n`, and ssh with `BatchMode`.
 - **An action must wait for what it starts.** When the action exits, a process that it left running in its group is only named in a warning, and the trial counts. An action that starts the robot's motion in the background must wait for it before it exits.

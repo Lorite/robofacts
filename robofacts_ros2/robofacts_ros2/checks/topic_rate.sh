@@ -4,6 +4,9 @@
 # "Camera Node Is Up!" means nothing - a flight recorded 0 camera frames
 # from an "up" node (2026-07-22).
 #
+# This check ends before the trial starts, so it cannot see a topic that stops during the
+# trial. The verify step robofacts_ros2.verify_topic_rate judges the recorded bag for that.
+#
 #   topic_rate.sh topic=/poses min_hz=85 [max_hz=<n>] [window_s=10] [required=true]
 #
 # appear_s=<n> (default 0) waits up to n seconds for the topic to be advertised AND for
